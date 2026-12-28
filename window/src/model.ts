@@ -55,7 +55,7 @@ export type EntryNode = {
   transports: api.EntryNodeTransportJson[];
   choice: api.TransportChoiceJson;
   /** Off: there is none to speak of, being not connected, turned off or just picked. */
-  link: 'off' | 'down' | { up: string };
+  link: 'off' | 'down' | 'rest' | { up: string };
 };
 
 export function choiceText({ off, order = [] }: api.TransportChoiceJson): string {
@@ -290,6 +290,7 @@ export class Model {
     let link: EntryNode['link'] = 'down';
     if (!showsLink || choice.off) link = 'off';
     else if (neighbor?.up) link = { up: linkText(neighbor) };
+    else if (neighbor?.suspended) link = 'rest';
     else if (triesPick) link = 'off';
     return { nodeId, name: name || nodeId, transports, choice, link };
   }

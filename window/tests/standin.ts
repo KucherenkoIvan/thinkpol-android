@@ -42,6 +42,12 @@ export const silent = (): api.StatusJson => ({
   dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, up: false })) },
 });
 
+/** The screen has been off for a while: no link sends, and nothing is wrong. */
+export const resting = (): api.StatusJson => ({
+  ...connected(),
+  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, up: false, suspended: true })) },
+});
+
 type Scene = { status: api.StatusJson; join?: api.JoinProgressJson };
 const joining = (state: api.JoinStateJson, problem = 'joining'): Scene => ({
   status: noSpace(problem),
@@ -54,6 +60,7 @@ export const SCENES: Record<string, Scene> = {
   disconnected: { status: { ...connected(), connection: 'CONNECTION_STATE_STOPPED' } },
   connecting: { status: { ...connected(), connection: 'CONNECTION_STATE_STARTING' } },
   'no server answers': { status: silent() },
+  'at rest': { status: resting() },
   lan: { status: { ...connected(), mode: 'MODE_LAN', exit: '' } },
   'no space': { status: noSpace('no_space') },
   reaching: { ...joining('JOIN_STATE_CONNECTING'), join: { state: 'JOIN_STATE_CONNECTING' } },

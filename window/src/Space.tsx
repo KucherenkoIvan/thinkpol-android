@@ -125,6 +125,7 @@ export function Head({ look, children }: { look: Look; children?: ReactNode }) {
 
 function linkLine(link: EntryNode['link']) {
   if (link === 'off') return undefined;
+  if (link === 'rest') return { dot: 'green', says: 'at rest' } as const;
   if (link === 'down') return { dot: 'red', says: 'no answer' } as const;
   return { dot: 'green', says: link.up } as const;
 }

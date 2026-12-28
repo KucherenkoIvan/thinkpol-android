@@ -5265,6 +5265,13 @@ export declare type Neighbor = Message<"thinkpol.localapi.v1.Neighbor"> & {
    * @generated from field: uint64 redials = 8;
    */
   redials: bigint;
+
+  /**
+   * Not up, and nothing is wrong: neither end has anything to say.
+   *
+   * @generated from field: bool suspended = 11;
+   */
+  suspended: boolean;
 };
 
 /**
@@ -5321,6 +5328,13 @@ export declare type NeighborJson = {
    * @generated from field: uint64 redials = 8;
    */
   redials?: string;
+
+  /**
+   * Not up, and nothing is wrong: neither end has anything to say.
+   *
+   * @generated from field: bool suspended = 11;
+   */
+  suspended?: boolean;
 };
 
 /**

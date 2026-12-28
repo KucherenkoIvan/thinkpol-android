@@ -89,6 +89,7 @@ const type = (label: string, text: string) => settle(() => field(label).props.on
 test.each([
   ['connected', ['home', 'Internet through relay-home', 'udp, 14 ms', 'reality, 48 ms', 'Always-on VPN']],
   ['no server answers', ['No server answers', 'no answer']],
+  ['at rest', ['Internet through relay-home', 'at rest']],
   ['no space', ['Join a space', 'Join link', 'Reach other machines', 'Internet through the space']],
   ['reaching', ['Reaching the server…', '– – –', 'Stop joining']],
   ['waiting', ['Waiting for approval', '417 702', 'whoever sent the link', 'Until']],
