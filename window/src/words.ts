@@ -1,4 +1,5 @@
-import type { Failure } from './agent';
+/** A refusal's code, and what it says besides. */
+export type Failure = { code: string; details: string[] };
 
 const WORDS: Record<string, string> = {
   already_in_space: 'Already in a space',
@@ -13,24 +14,18 @@ const WORDS: Record<string, string> = {
   entries_skipped: 'Some of the space can’t be used',
   exit_node_no_handshake: 'The exit node doesn’t answer',
   fallback_only: 'Only for when the others fail',
-  ipv6_guard_not_enforced: 'IPv6 may go around the tunnel',
-  ipv6_guard_unsupported: 'IPv6 may go around the tunnel',
   isolation_mismatch: 'The space has this phone as a server',
   no_exit: 'No exit offered',
   no_space: 'In no space',
   not_running: 'Not running',
   nothing_asked: 'Turn one of the two on',
-  overlay_routes_ahead: 'Another network takes the space’s addresses',
-  policy_rules_ahead: 'Traffic may go around the tunnel',
   route_table_not_enforced: 'Traffic may go around the tunnel',
-  route_records_corrupt: 'Old routes left behind',
   rule_chain_unavailable: 'A rule’s exit is missing',
   space_names_not_resolved: 'Names in the space may not resolve',
   split_tunnel_incomplete: 'Split tunnel not in place',
   split_tunnel_not_enforced: 'Split tunnel not in place',
   split_tunnel_unavailable: 'The space can’t do this split tunnel',
   start_failed: 'Can’t connect',
-  transport_plugin_down: 'A transport plugin doesn’t run',
   unknown_exit: 'Exit no longer offered',
   vpn_not_allowed: 'VPN not allowed',
 };

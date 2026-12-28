@@ -14,11 +14,14 @@ import kotlin.system.exitProcess
 
 /** The window: closed, it takes its process with it, and the VPN doesn't notice. */
 class MainActivity : ReactActivity() {
+    private companion object { var newest: MainActivity? = null }
+
     override fun getMainComponentName() = "thinkpol"
 
     override fun createReactActivityDelegate() = DefaultReactActivityDelegate(this, mainComponentName)
 
     override fun onCreate(state: Bundle?) {
+        newest = this
         // Opened again, by Android or from the recents, it gets the intent of the first time, whose link had its turn.
         if (state != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent.data = null
         // React Native does this on a thread of its own, now and then only after the first icon: a crash.
@@ -46,6 +49,7 @@ class MainActivity : ReactActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) exitProcess(0)
+        // Opened again at once, a new one may be there already.
+        if (isFinishing && newest === this) exitProcess(0)
     }
 }

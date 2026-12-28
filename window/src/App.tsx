@@ -2,23 +2,23 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StatusBar, useColorScheme } from 'react-native';
 import { Join, Joining } from './Join';
 import { Page } from './parts';
-import { Service } from './service';
 import { Head, Space } from './Space';
+import { Store } from './store';
 
 export function App() {
-  const [service] = useState(() => new Service());
-  useEffect(() => service.run(), [service]);
-  const look = useSyncExternalStore(service.subscribe, () => service.look);
+  const [store] = useState(() => new Store());
+  useEffect(() => store.run(), [store]);
+  const look = useSyncExternalStore(store.subscribe, () => store.look);
   const dark = useColorScheme() === 'dark';
   return (
     <>
       <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
-      <Shown service={service} look={look} />
+      <Shown store={store} look={look} />
     </>
   );
 }
 
-function Shown({ service, look }: { service: Service; look: Service['look'] }) {
+function Shown({ store, look }: { store: Store; look: Store['look'] }) {
   const { page, failure } = look;
   const refusal = failure ? [failure] : [];
   switch (page.kind) {
@@ -29,8 +29,8 @@ function Shown({ service, look }: { service: Service; look: Service['look'] }) {
         <Join
           hasLink={page.hasLink}
           lines={look.says ? [look.says, ...refusal] : refusal}
-          onJoin={form => service.join(form)}
-          onCancel={() => service.turned()}
+          onJoin={form => store.join(form)}
+          onCancel={() => store.turned()}
         />
       );
     case 'joining':
@@ -41,7 +41,7 @@ function Shown({ service, look }: { service: Service; look: Service['look'] }) {
           joinCode={page.joinCode}
           until={page.until}
           lines={refusal}
-          onStop={() => service.giveUpJoining()}
+          onStop={() => store.giveUpJoining()}
         />
       );
     case 'space':
@@ -49,8 +49,8 @@ function Shown({ service, look }: { service: Service; look: Service['look'] }) {
         <Space
           look={look}
           controls={page.controls}
-          act={action => service.act(action)}
-          onTurn={() => service.turned()}
+          act={action => store.act(action)}
+          onTurn={() => store.turned()}
         />
       );
   }

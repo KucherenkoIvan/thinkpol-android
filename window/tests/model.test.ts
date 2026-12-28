@@ -1,8 +1,8 @@
 // The cases are those beside the desktop app's model.rs, so that the two say the same.
-import type { Failure } from '../src/agent';
 import type * as api from '../src/gen/localapi_pb';
 import type { Action, Controls, Look } from '../src/model';
 import { choiceText, Model, tapped } from '../src/model';
+import type { Failure } from '../src/words';
 import { clean, dateText, machineName } from '../src/words';
 import { connected, SCENES, silent } from './standin';
 
@@ -97,37 +97,30 @@ test('problems are said once, by their causes where there are any', () => {
     'Split tunnel not in place',
     'A new one',
   ]);
-  const health: api.HealthJson = {
-    problems: ['neighbor_down', 'dns_no_upstream', 'dns_upstreams_stale', 'transport_plugin_down'],
-    pluginsDown: [{ item: 'udp' }],
-  };
-  expect(look({ ...connected(), health }).lines).toEqual(['Some names may not resolve', 'udp doesn’t run']);
+  const health: api.HealthJson = { problems: ['neighbor_down', 'dns_no_upstream', 'dns_upstreams_stale'] };
+  expect(look({ ...connected(), health }).lines).toEqual(['Some names may not resolve']);
 });
 
 test('a joined machine waits for the agent to start in the space', () => {
   const model = hearing(noSpace());
   model.joining(progress('JOIN_STATE_APPROVED'));
-  model.away(at(1));
-  model.away(at(3));
+  model.away();
   expect(model.look(at(10))).toMatchObject({ eye: 'busy', title: 'Approved' });
   expect(model.look(at(30)).says).toBe('Not running');
 });
 
-test('an agent that is away for a moment isn’t missed', () => {
+test('an agent that is silent for a moment isn’t missed', () => {
   const model = new Model(at(0));
   expect(model.look(at(0)).says).toBe('Starting…');
   expect(model.look(at(20)).says).toBe('Not running');
-  model.heard(connected(), at(21));
-  model.away(at(30));
-  expect(model.look(at(32)).says).toBe('Internet through relay-home');
-  expect(model.look(at(34)).says).toBe('Starting…');
+  model.heard(connected(), at(30));
+  expect(model.look(at(34)).says).toBe('Internet through relay-home');
+  expect(model.look(at(35)).says).toBe('Starting…');
   expect(model.look(at(50)).says).toBe('Not running');
   // The time the app was closed isn't the agent's.
   model.opened(at(500));
-  expect(model.look(at(500)).says).toBe('Internet through relay-home');
-  model.heard(connected(), at(501));
-  model.opened(at(900));
-  expect(model.look(at(990)).eye).toBe('open');
+  expect(model.look(at(504)).says).toBe('Internet through relay-home');
+  expect(model.look(at(505)).says).toBe('Starting…');
 });
 
 test('a tunnel just up connects until a server had its time to answer', () => {
@@ -303,7 +296,7 @@ test('a joining given up elsewhere is forgotten, but not while the agent is only
   expect(model.look(at(0)).eye).toBe('shut');
 
   model.joining(progress('JOIN_STATE_WAITING'));
-  model.away(at(1));
+  model.away();
   model.joinEnded();
   model.heard(noSpace(), at(2));
   expect(model.joins()).toBe(true);

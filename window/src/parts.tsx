@@ -116,11 +116,13 @@ export function Page({ title, head, onBack, lines, foot, children }: PageProps) 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {head}
         {lines.length > 0 && (
-          <Card>
-            {lines.map(line => (
-              <Row key={line} label={line} color="red" />
-            ))}
-          </Card>
+          <View accessibilityLiveRegion="polite">
+            <Card>
+              {lines.map(line => (
+                <Row key={line} label={line} color="red" />
+              ))}
+            </Card>
+          </View>
         )}
         {children}
       </ScrollView>
@@ -299,7 +301,7 @@ export function Segments<Value extends string>({ options, picked, onPick }: Segm
             style={styles.target}
           >
             <View style={shape}>
-              <Says size={14} bold={on} color={off ? 'off' : on ? 'onSoft' : 'text'}>
+              <Says size={14} center bold={on} color={off ? 'off' : on ? 'onSoft' : 'text'}>
                 {label}
               </Says>
             </View>
@@ -412,7 +414,8 @@ const styles = StyleSheet.create({
   knobOff: { width: 16, height: 16, borderRadius: 8, marginLeft: 6 },
   segments: { flexDirection: 'row', flexShrink: 1 },
   target: { minHeight: 48, justifyContent: 'center', flexShrink: 1 },
-  segment: { borderWidth: 1, minHeight: 36, paddingHorizontal: 16, justifyContent: 'center' },
+  // Narrow enough for three of them in large text.
+  segment: { borderWidth: 1, minWidth: 48, minHeight: 36, paddingHorizontal: 10, justifyContent: 'center' },
   first: { borderTopLeftRadius: 18, borderBottomLeftRadius: 18 },
   joined: { marginLeft: -1 },
   last: { borderTopRightRadius: 18, borderBottomRightRadius: 18 },

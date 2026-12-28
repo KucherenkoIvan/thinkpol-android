@@ -1,11 +1,11 @@
-import type { Failure } from './agent';
 import type * as api from './gen/localapi_pb';
+import type { Failure } from './words';
 import { failureText, problemText } from './words';
 
 /** A tunnel just up, or transports just picked, have this long until a missing answer counts. */
 const FIRST_ANSWER = 10_000;
-/** An agent that starts again is back before the member has to know. */
-const UNNOTICED = 3_000;
+/** An agent that starts again is back before the member has to know. One that runs says something every second. */
+const UNNOTICED = 5_000;
 /** The agent's way up: at the app's opening, and from the end of a joining to its start as a member's. */
 const START = 20_000;
 
@@ -25,8 +25,9 @@ export type Look = {
   eye: Eye;
   title: string;
   says: string;
-  /** Why the last action was refused, then the problems. */
+  /** Why the last action was refused. */
   failure?: string;
+  /** The problems. */
   lines: string[];
   page:
     | { kind: 'nothing' }
@@ -74,8 +75,9 @@ type Pending = { action: Action; answered: boolean };
 /** What the window knows, from what the agent answers and what was tapped. */
 export class Model {
   private status?: api.StatusJson;
-  /** Since when the agent hasn't answered. */
-  private awaySince?: number;
+  private silentSince: number;
+  /** Its stream has ended, and the next one has said nothing yet. */
+  private isAway = true;
   /** What was tapped, until the first status after its answer: the agent may have kept what it refused. */
   private pending: Pending[] = [];
   private failure?: string;
@@ -88,7 +90,7 @@ export class Model {
   private join?: api.JoinProgressJson;
 
   constructor(now: number) {
-    this.awaySince = now;
+    this.silentSince = now;
   }
 
   heard(status: api.StatusJson, now: number) {
@@ -99,7 +101,8 @@ export class Model {
     else if (!wasUp) this.upSince = now;
     this.firstAnswerDue =
       this.picks.length > 0 || (this.upSince !== undefined && !lasted(this.upSince, now, FIRST_ANSWER));
-    this.awaySince = undefined;
+    this.silentSince = now;
+    this.isAway = false;
     this.status = status;
     if (inSpace(status)) {
       this.join = undefined;
@@ -107,14 +110,13 @@ export class Model {
     }
   }
 
-  /** The agent doesn't answer. */
-  away(now: number) {
-    this.awaySince ??= now;
+  away() {
+    this.isAway = true;
   }
 
-  /** The app is in front again. */
+  /** The app is in front again: the time it wasn't is no silence. */
   opened(now: number) {
-    if (this.awaySince !== undefined) this.awaySince = now;
+    this.silentSince = now;
   }
 
   begin(action: Action): Pending {
@@ -147,7 +149,12 @@ export class Model {
   }
 
   turned() {
-    this.failure = this.link = undefined;
+    this.forgetFailure();
+    this.link = undefined;
+  }
+
+  forgetFailure() {
+    this.failure = undefined;
   }
 
   private refuseLink() {
@@ -173,21 +180,21 @@ export class Model {
 
   /** A joining that neither came to an end nor goes on was given up. */
   joinEnded() {
-    const goesOn = this.awaySince !== undefined || (this.status && hasProblem(this.status, 'joining'));
+    const goesOn = this.isAway || (this.status && hasProblem(this.status, 'joining'));
     if (!goesOn && goes(this.join)) this.join = undefined;
   }
 
   /** Whether there is a joining to follow. */
   joins(): boolean {
-    if (!this.status || this.awaySince !== undefined) return false;
+    if (!this.status || this.isAway) return false;
     return goes(this.join) || (!this.join && hasProblem(this.status, 'joining'));
   }
 
   look(now: number): Look {
-    const awayFor = this.awaySince === undefined ? 0 : now - this.awaySince;
+    const silentFor = now - this.silentSince;
     const joined = this.join?.state === 'JOIN_STATE_APPROVED' || this.join?.state === 'JOIN_STATE_JOINED';
-    if (!this.status || awayFor >= (joined ? START : UNNOTICED)) {
-      const starting = awayFor < START;
+    if (!this.status || silentFor >= (joined ? START : UNNOTICED)) {
+      const starting = silentFor < START;
       return this.nothing(starting ? 'busy' : 'shut', starting ? 'Starting…' : 'Not running');
     }
     if (!isMember(this.status)) return this.nothing('shut', 'Unknown state');
@@ -324,11 +331,10 @@ const SHOWN_ELSEWHERE = ['stopped', 'starting', 'retrying', 'removed_from_space'
 
 /** The problems worth a line: those the rest of the look doesn't show. */
 function problems({ health }: api.StatusJson): string[] {
-  const { problems: codes = [], dnsCauses = [], pluginsDown = [] } = health ?? {};
+  const { problems: codes = [], dnsCauses = [] } = health ?? {};
   const shown = codes.filter(code => !SHOWN_ELSEWHERE.includes(code));
   return shown.flatMap(code => {
     if (code === 'dns_not_protected' && dnsCauses.length > 0) return dnsCauses;
-    if (code === 'transport_plugin_down' && pluginsDown.length > 0) return pluginsDown.map(p => `${p.item} doesn’t run`);
     return [problemText(code)];
   });
 }
@@ -353,7 +359,7 @@ function hasProblem(status: api.StatusJson, code: string): boolean {
 }
 
 function isMember(status: api.StatusJson): boolean {
-  return !status.isolation && status.mode !== undefined && status.mode !== 'MODE_UNSPECIFIED';
+  return status.mode !== undefined && status.mode !== 'MODE_UNSPECIFIED';
 }
 
 function inSpace(status: api.StatusJson): boolean {

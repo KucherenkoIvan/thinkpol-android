@@ -48,12 +48,13 @@ export function Space({ look, controls, act, onTurn }: SpaceProps) {
   if (node) return <Transports {...page} node={node} act={act} />;
 
   const { lan, exits, exit, rules, entryNodes, devices } = controls;
+  const hasConnections = entryNodes.length + devices.length > 0;
   const splitTunnel = SPLIT_TUNNELS.find(([name]) => name === controls.splitTunnel)?.[1] ?? '';
   const toggle = (on: boolean) =>
     act({ method: on ? 'Connect' : 'Disconnect', request: {}, shows: c => (c.on = on) });
   const head = (
     <Head look={look}>
-      <Switch label="Connected" on={controls.on} onChange={toggle} />
+      <Switch label="Connect" on={controls.on} onChange={toggle} />
     </Head>
   );
   return (
@@ -79,8 +80,8 @@ export function Space({ look, controls, act, onTurn }: SpaceProps) {
         <Row label="Through the tunnel" value={splitTunnel} off={lan} onPress={() => turn('split tunnel')} />
         <Row label="Addresses" value={String(rules.length || 'None')} off={lan} onPress={() => turn('addresses')} />
       </Card>
-      {entryNodes.length + devices.length > 0 && <Title>Connections</Title>}
-      {entryNodes.length + devices.length > 0 && (
+      {hasConnections && <Title>Connections</Title>}
+      {hasConnections && (
         <Card>
           {entryNodes.map(({ nodeId, name, choice, link }) => (
             <Row
@@ -109,7 +110,7 @@ export function Head({ look, children }: { look: Look; children?: ReactNode }) {
   return (
     <View style={styles.head}>
       <Tile eye={look.eye} size={54} />
-      <View style={styles.texts}>
+      <View style={styles.texts} accessibilityLiveRegion="polite">
         <Says size={20} bold>
           {look.title}
         </Says>

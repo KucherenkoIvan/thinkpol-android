@@ -101,6 +101,7 @@ export const SCENES: Record<string, Scene> = {
 export class Standin {
   status: api.StatusJson = {};
   join?: api.JoinProgressJson;
+  /** Away, it neither answers nor ends anything. */
   running = true;
   /** The next call is refused with this. */
   refusal?: { code: string; userInfo?: Record<string, string> };
@@ -137,11 +138,14 @@ export class Standin {
   };
 
   watch = async (method: string): Promise<string> => {
-    if (!this.running) throw { code: 'not_running' };
-    if (method === 'WatchJoin' && !this.join) throw { code: 'not_joining' };
     const id = String(++this.lastId);
     this.streams.set(id, method);
-    setTimeout(() => this.streams.has(id) && this.send(id, method));
+    const say = () => {
+      if (!this.streams.has(id)) return;
+      if (this.running) this.send(id, method);
+      if (method === 'WatchStatus') setTimeout(say, 1_000);
+    };
+    setTimeout(say);
     return id;
   };
 
@@ -178,6 +182,10 @@ export class Standin {
   }
 
   private send(id: string, method: string) {
+    if (method === 'WatchJoin' && !this.join) {
+      this.streams.delete(id);
+      return this.emit({ id, error: 'not_joining' });
+    }
     const message = method === 'WatchJoin' ? { progress: this.join } : { status: this.status };
     this.emit({ id, message: JSON.stringify(message) });
   }

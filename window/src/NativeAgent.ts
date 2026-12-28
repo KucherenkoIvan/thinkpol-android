@@ -11,7 +11,7 @@ export interface Spec extends TurboModule {
    * ErrorInfo's metadata as `userInfo`; the agent out of reach is "not_running".
    */
   call(method: string, request: string): Promise<string>;
-  /** Opens a stream; its id is there before its first message. */
+  /** Opens a stream; its id is there before its first message. One opened while the agent is away waits for it. */
   watch(method: string, request: string): Promise<string>;
   unwatch(id: string): void;
   /**

@@ -1,20 +1,19 @@
 import { AppState, Linking, PermissionsAndroid } from 'react-native';
 import { call, watch } from './agent';
-import type { Failure } from './agent';
 import type * as api from './gen/localapi_pb';
 import type { Action, Look } from './model';
 import { Model } from './model';
 import Phone from './NativePhone';
-
-const RETRY_AFTER = 1_000;
+import type { Failure } from './words';
 
 /** The model fed by the agent and the phone, for React to draw. Follows both only while the app is in front. */
-export class Service {
+export class Store {
   private model = new Model(Date.now());
   private listeners = new Set<() => void>();
   private stopStatus?: () => void;
   private stopJoin?: () => void;
-  private retry?: ReturnType<typeof setTimeout>;
+  private clock?: ReturnType<typeof setInterval>;
+  private isJoining = false;
   look: Look = this.model.look(Date.now());
 
   readonly subscribe = (listener: () => void) => {
@@ -31,7 +30,10 @@ export class Service {
         this.change(() => this.model.opened(Date.now()));
         this.follow();
       }
-      if (state === 'background') this.rest();
+      if (state === 'background') {
+        this.rest();
+        this.model.forgetFailure();
+      }
     });
     this.follow();
     return () => {
@@ -43,6 +45,15 @@ export class Service {
 
   private follow() {
     this.rest();
+    this.followStatus();
+    // An agent that says nothing is noticed by the clock alone.
+    this.clock = setInterval(() => {
+      if (!this.stopStatus) this.followStatus();
+      this.change(() => {});
+    }, 1_000);
+  }
+
+  private followStatus() {
     this.stopStatus = watch<api.GetStatusResponseJson>(
       'WatchStatus',
       {},
@@ -51,14 +62,14 @@ export class Service {
         this.followJoin();
       },
       () => {
-        this.change(() => this.model.away(Date.now()));
-        this.retry = setTimeout(() => this.follow(), RETRY_AFTER);
+        this.stopStatus = undefined;
+        this.change(() => this.model.away());
       },
     );
   }
 
   private rest() {
-    clearTimeout(this.retry);
+    clearInterval(this.clock);
     this.stopStatus?.();
     this.stopJoin?.();
     this.stopStatus = this.stopJoin = undefined;
@@ -108,19 +119,25 @@ export class Service {
   }
 
   async join(form: api.JoinRequestJson) {
+    if (this.isJoining) return;
+    this.isJoining = true;
     try {
       await allowVpn();
       const { progress } = await call<api.JoinResponseJson>('Join', this.model.joinRequest(form));
       this.change(() => this.model.joining(progress ?? {}));
     } catch (failure) {
       this.change(() => this.model.failed(failure as Failure));
+    } finally {
+      this.isJoining = false;
     }
   }
 
   async giveUpJoining() {
     try {
       await call('StopJoin', {});
-      this.change(() => this.model.joinMoved());
+      this.model.joinMoved();
+      // The last status still has the joining, a new stream begins with one that hasn't.
+      this.follow();
     } catch (failure) {
       this.change(() => this.model.failed(failure as Failure));
     }

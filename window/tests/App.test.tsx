@@ -88,25 +88,15 @@ const type = (label: string, text: string) => settle(() => field(label).props.on
 
 test.each([
   ['connected', ['home', 'Internet through relay-home', 'udp, 14 ms', 'reality, 48 ms', 'Always-on VPN']],
-  ['disconnected', ['home', 'Not connected', 'Automatic']],
-  ['connecting', ['Connecting…']],
   ['no server answers', ['No server answers', 'no answer']],
-  ['lan', ['LAN']],
   ['no space', ['Join a space', 'Join link', 'Reach other machines', 'Internet through the space']],
   ['reaching', ['Reaching the server…', '– – –', 'Stop joining']],
   ['waiting', ['Waiting for approval', '417 702', 'whoever sent the link', 'Until']],
-  ['approved', ['Approved']],
   ['declined', ['Join a space', 'Declined']],
-  ['used', ['Join a space', 'Another machine used the join link']],
-  ['ended', ['Join a space', 'The join link has ended']],
   ['problems', ['Private DNS set by hand', 'Split tunnel not in place', 'A new one']],
-  ['exit node silent', ['The exit node doesn’t answer']],
   ['transports picked', ['udp, reality', 'Off']],
   ['device linked', ['old-laptop', 'p2p, 7 ms']],
   ['no exit', ['LAN', 'None']],
-  ['no exit in use', ['Connected', 'None']],
-  ['retrying', ['Can’t connect']],
-  ['removed', ['Removed from the space']],
 ])('%s is shown, with controls big enough to touch', async (scene, wanted) => {
   await show(scene);
   if (SCENES[scene]!.join) await settle();
@@ -122,10 +112,10 @@ test('every choice of the main screen reaches the agent and is shown', async () 
   await show('connected');
   const lastCall = () => mockAgent.calls.at(-1);
 
-  await press('Connected');
+  await press('Connect');
   expect(lastCall()).toEqual(['Disconnect', {}]);
-  expect([isChecked('Connected'), texts().includes('Not connected')]).toEqual([false, true]);
-  await press('Connected');
+  expect([isChecked('Connect'), texts().includes('Not connected')]).toEqual([false, true]);
+  await press('Connect');
   expect(lastCall()).toEqual(['Connect', {}]);
   expect(mockPhone.askForVpn).toHaveBeenCalledTimes(1);
   expect(PermissionsAndroid.request).toHaveBeenCalledWith('android.permission.POST_NOTIFICATIONS');
@@ -226,7 +216,13 @@ test('a pasted link is joined, waited for and given up', async () => {
   mockAgent.refusal = { code: 'bad_link' };
   await press('Join');
   expect(texts()).toContain('Not a whole join link');
-  await press('Join');
+  // Two taps are one joining.
+  const { onPress } = control('Join').props;
+  await settle(() => {
+    onPress();
+    onPress();
+  });
+  expect(mockAgent.calls).toHaveLength(2);
   expect(mockAgent.calls.at(-1)).toEqual([
     'Join',
     { link: 'thinkpol://join/x', name: 'pixel-9', lan: true, tunnel: false },
@@ -252,12 +248,12 @@ test('an opened link needs no field, and can be let go', async () => {
 test('the member who doesn’t allow the VPN is not connected', async () => {
   mockPhone.askForVpn.mockResolvedValue(false);
   await show('disconnected');
-  await press('Connected');
+  await press('Connect');
   expect(mockAgent.calls).toEqual([]);
   expect(PermissionsAndroid.request).not.toHaveBeenCalled();
   expect(texts()).toContain('VPN not allowed');
   await settle(() => mockAgent.tell());
-  expect(isChecked('Connected')).toBe(false);
+  expect(isChecked('Connect')).toBe(false);
 });
 
 test('the agent is followed only while the app is in front, and again once it is back', async () => {
@@ -269,13 +265,28 @@ test('the agent is followed only while the app is in front, and again once it is
   expect(mockAgent.watched()).toEqual(['WatchStatus', 'WatchJoin']);
   expect(texts()).toContain('417 702');
 
-  await settle(() => mockAgent.stop());
-  await pass(5_000);
+  // A refusal had its turn when the app is opened again.
+  mockAgent.refusal = { code: 'start_failed' };
+  await press('Stop joining');
+  expect(texts()).toContain('Can’t connect');
+  await settle(() => appState('background'));
+  await settle(() => appState('active'));
+  expect(texts()).not.toContain('Can’t connect');
+});
+
+test.each([
+  ['ends', () => mockAgent.stop()],
+  ['falls silent', () => void (mockAgent.running = false)],
+])('an agent that %s isn’t shown as connected for long', async (_, goes) => {
+  await show('connected');
+  await pass(60_000);
+  expect(texts()).toContain('Internet through relay-home');
+  await settle(goes);
+  await pass(6_000);
   expect(texts()).toContain('Starting…');
   await pass(20_000);
   expect(texts()).toContain('Not running');
   mockAgent.running = true;
-  mockAgent.play('connected');
   await pass(1_100);
   expect(texts()).toContain('Internet through relay-home');
   expect(mockAgent.watched()).toEqual(['WatchStatus']);

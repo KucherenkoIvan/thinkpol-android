@@ -1,7 +1,5 @@
 import NativeAgent from './NativeAgent';
-
-/** A refusal's code, and what it says besides. */
-export type Failure = { code: string; details: string[] };
+import type { Failure } from './words';
 
 function failure(error: unknown): Failure {
   const { code, userInfo } = error as { code?: string; userInfo?: Record<string, unknown> | null };
@@ -38,17 +36,10 @@ export function watch<Message>(
     stopped = true;
     listening.remove();
   };
-  NativeAgent.watch(method, JSON.stringify(request)).then(
-    opened => {
-      id = opened;
-      if (stopped) NativeAgent.unwatch(opened);
-    },
-    () => {
-      if (stopped) return;
-      stop();
-      ended();
-    },
-  );
+  NativeAgent.watch(method, JSON.stringify(request)).then(opened => {
+    id = opened;
+    if (stopped) NativeAgent.unwatch(opened);
+  });
   return () => {
     if (stopped) return;
     stop();
