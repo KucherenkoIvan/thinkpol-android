@@ -17,7 +17,12 @@ const entryNode = (nodeId: string, name: string, fallbackOnly: boolean): api.Ent
 
 export const connected = (): api.StatusJson => ({
   connection: 'CONNECTION_STATE_RUNNING',
+  spaceId: 'aaaaaaaa11',
   spaceName: 'home',
+  spaces: [
+    { id: 'aaaaaaaa11', name: 'home', mode: 'MODE_TUNNEL', active: true },
+    { id: 'bbbbbbbb22', name: 'office', mode: 'MODE_LAN' },
+  ],
   mode: 'MODE_TUNNEL',
   splitTunnel: 'space',
   exits: [{ name: 'relay-home' }, { name: 'relay-2' }],
@@ -165,12 +170,27 @@ export class Standin {
     this.refusal = undefined;
     if (!this.running) throw { code: 'not_running' };
     if (refusal) throw refusal;
+    if (method === 'ActivateSpace') {
+      this.restart(() => this.goTo(asked.spaceId));
+      return '{}';
+    }
     if (method === 'Join') {
-      this.play('waiting');
-      return JSON.stringify({ progress: this.join });
+      const { spaces, spaceId } = this.status;
+      const waits = () => {
+        this.play('waiting');
+        this.status.spaces = spaces?.map(space => ({ ...space, active: false }));
+      };
+      if (spaceId) this.restart(waits);
+      else waits();
+      return JSON.stringify({ progress: SCENES.waiting!.join });
     }
     if (method === 'StopJoin') {
       this.play('no space');
+      return '{}';
+    }
+    if (method === 'Leave' && asked.spaceId !== this.status.spaceId) {
+      this.status.spaces = this.status.spaces!.filter(({ id }) => id !== asked.spaceId);
+      this.tell();
       return '{}';
     }
     if (method === 'Leave') {
@@ -184,6 +204,25 @@ export class Standin {
     this.set(method, asked);
     return JSON.stringify({ status: this.status });
   };
+
+  /** One more status from before, then it is away for longer than an agent may be silent unnoticed. */
+  private restart(goesOn: () => void) {
+    setTimeout(() => {
+      this.tell();
+      this.stop();
+    }, 5);
+    setTimeout(() => {
+      goesOn();
+      this.running = true;
+    }, 7_000);
+  }
+
+  private goTo(id: string) {
+    const spaces = this.status.spaces!.map(space => ({ ...space, active: space.id === id }));
+    const { name, mode } = spaces.find(({ active }) => active)!;
+    this.join = undefined;
+    this.status = { ...connected(), spaces, spaceId: id, spaceName: name, mode };
+  }
 
   private set(method: string, asked: any) {
     const { status } = this;

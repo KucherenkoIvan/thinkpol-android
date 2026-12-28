@@ -1,6 +1,6 @@
 // The cases are those beside the desktop app's model.rs, so that the two say the same.
 import type * as api from '../src/gen/localapi_pb';
-import type { Action, Controls, Look } from '../src/model';
+import type { Action, Controls, Look, Space } from '../src/model';
 import { choiceText, Model, tapped } from '../src/model';
 import type { Failure } from '../src/words';
 import { clean, dateText, machineName } from '../src/words';
@@ -61,7 +61,7 @@ test.each([
 ])('%s has its eye', (name, eye, says) => {
   const { status, join } = SCENES[name]!;
   const model = hearing(status);
-  if (join) model.joining(join);
+  if (join) model.joining(join, at(0));
   expect(model.look(at(0))).toMatchObject({ eye, says });
 });
 
@@ -103,7 +103,7 @@ test('problems are said once, by their causes where there are any', () => {
 
 test('a joined machine waits for the agent to start in the space', () => {
   const model = hearing(noSpace());
-  model.joining(progress('JOIN_STATE_APPROVED'));
+  model.joining(progress('JOIN_STATE_APPROVED'), at(0));
   model.away();
   expect(model.look(at(10))).toMatchObject({ eye: 'busy', title: 'Approved' });
   expect(model.look(at(30)).says).toBe('Not running');
@@ -250,7 +250,7 @@ test('a link opens the form and the joining goes to its end', () => {
 
   model.failed(refusal('bad_link'));
   expect(model.look(at(0)).failure).toBe('Not a whole join link');
-  model.joining(progress('JOIN_STATE_CONNECTING'));
+  model.joining(progress('JOIN_STATE_CONNECTING'), at(0));
   expect(model.look(at(0)).failure).toBeUndefined();
   expect(model.joins()).toBe(true);
   model.heard(joining, at(1));
@@ -280,7 +280,7 @@ test('an opened link is joined whole', () => {
   // The form has no field for it then.
   expect(model.joinRequest({ link: '', name: 'pixel' })).toEqual({ link, name: 'pixel' });
   // How an earlier joining ended isn't said over this one's form.
-  model.joining(progress('JOIN_STATE_DECLINED'));
+  model.joining(progress('JOIN_STATE_DECLINED'), at(0));
   model.linkOpened(link);
   expect(model.look(at(0)).says).toBe('');
 });
@@ -291,28 +291,90 @@ test('an empty status is nothing to rely on', () => {
 
 test('a joining given up elsewhere is forgotten, but not while the agent is only away', () => {
   const model = hearing(noSpace());
-  model.joining(progress('JOIN_STATE_WAITING'));
+  model.joining(progress('JOIN_STATE_WAITING'), at(0));
   model.joinEnded();
   expect(model.look(at(0)).eye).toBe('shut');
 
-  model.joining(progress('JOIN_STATE_WAITING'));
+  model.joining(progress('JOIN_STATE_WAITING'), at(0));
   model.away();
   model.joinEnded();
   model.heard(noSpace(), at(2));
   expect(model.joins()).toBe(true);
 });
 
-test('a machine in a space refuses a link, whichever comes first', () => {
-  const open = hearing(connected());
-  open.linkOpened('thinkpol://join/x');
-  const openedByIt = new Model(at(0));
-  openedByIt.linkOpened('thinkpol://join/x');
-  openedByIt.heard(connected(), at(0));
-  for (const model of [open, openedByIt]) {
-    expect(model.look(at(0)).failure).toBe('Already in a space');
-    model.heard(noSpace(), at(1));
-    expect(model.look(at(1)).page).toEqual({ kind: 'join', hasLink: false });
-  }
+test('a link opened in a space opens the form, and the space goes on until Join', () => {
+  const model = hearing(connected());
+  model.linkOpened('thinkpol://join/x');
+  model.heard(connected(), at(1));
+  expect(model.look(at(1))).toMatchObject({ says: '', spaces: [], page: { kind: 'join', hasLink: true } });
+  model.failed(refusal('already_in_space'));
+  expect(model.look(at(1))).toMatchObject({ failure: 'Already in this space', page: { kind: 'join' } });
+  model.turned();
+  expect(model.look(at(1)).page.kind).toBe('space');
+
+  // The space it leaves for the joining may say something yet.
+  model.linkOpened('thinkpol://join/x');
+  model.joining(progress('JOIN_STATE_CONNECTING'), at(2));
+  model.heard(connected(), at(3));
+  expect(model.look(at(3))).toMatchObject({ eye: 'busy', title: 'Reaching the server…', page: { kind: 'nothing' } });
+  expect(model.joins()).toBe(false);
+  model.heard(SCENES.waiting!.status, at(4));
+  expect(model.look(at(4)).page.kind).toBe('joining');
+  expect(model.joins()).toBe(true);
+});
+
+test('spaces have names that can’t be mixed up', () => {
+  const names = (...spaces: api.SpaceJson[]) => look({ ...noSpace(), spaces }).spaces.map(({ name }) => name);
+  const [a, b] = ['aaaaaaaa11', 'bbbbbbbb22'];
+  expect(names({ id: a, name: 'home' }, { id: b, name: 'office' })).toEqual(['home', 'office']);
+  expect(names({ id: a, name: 'home' }, { id: b, name: 'ho\u200bme ' })).toEqual(['home (aaaaaaaa)', 'home (bbbbbbbb)']);
+  expect(names({ id: a }, { id: b, unreadable: true })).toEqual(['No name (aaaaaaaa)', 'No name (bbbbbbbb)']);
+
+  // The one on the main screen, and the one that Leave asks about.
+  const spaces = [{ id: a, name: 'home' }, { id: b, name: 'home', active: true }];
+  const shown = look({ ...connected(), spaceId: b, spaces });
+  expect(shown.title).toBe('home (bbbbbbbb)');
+  expect(controls(shown).space).toEqual({ id: b, name: 'home (bbbbbbbb)' });
+});
+
+test('a switch says where it goes until the agent is there', () => {
+  const model = hearing(connected());
+  const [home, office] = look(connected()).spaces as [Space, Space];
+  const tap = model.begin(mode('MODE_LAN'));
+  model.switches(office, at(1));
+  model.away();
+  // What the agent was asked before ends with it, which is no failure.
+  model.refused(tap, refusal('not_running'));
+  model.heard(connected(), at(2));
+  const going = { eye: 'busy', title: 'office', says: 'Switching…', failure: undefined, page: { kind: 'nothing' } };
+  expect(model.look(at(20))).toMatchObject(going);
+  expect(model.look(at(21)).says).toBe('Not running');
+
+  // Up at once there, no server has had its time to answer.
+  const spaces = [{ id: home.id, name: 'home' }, { id: office.id, name: 'office', active: true }];
+  const there = { ...silent(), spaceId: office.id, spaces };
+  model.heard(there, at(3));
+  expect(model.look(at(3))).toMatchObject({ title: 'office', says: 'Connecting…' });
+  expect(controls(model.look(at(3))).lan).toBe(false);
+  model.switchRefused(refusal('not_running'));
+  expect(model.look(at(3)).failure).toBeUndefined();
+
+  model.switches(home, at(20));
+  model.switchRefused(refusal('space_unreadable'));
+  model.heard(there, at(21));
+  expect(model.look(at(21))).toMatchObject({ title: 'office', failure: 'The space can’t be read' });
+  // An agent that stays where it was is believed in the end.
+  model.switches(home, at(30));
+  model.heard(there, at(50));
+  expect(model.look(at(50)).title).toBe('office');
+});
+
+test('a link that waits gives way to a tap on a space', () => {
+  const model = hearing({ ...noSpace(), spaces: connected().spaces });
+  model.linkOpened('thinkpol://join/x');
+  model.switches(model.look(at(0)).spaces[0]!, at(0));
+  model.heard(connected(), at(1));
+  expect(model.look(at(1)).page.kind).toBe('space');
 });
 
 test.each([

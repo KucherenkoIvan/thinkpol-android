@@ -1,7 +1,7 @@
 import { AppState, Linking, PermissionsAndroid } from 'react-native';
 import { call, watch } from './agent';
 import type * as api from './gen/localapi_pb';
-import type { Action, Look } from './model';
+import type { Action, Look, Space } from './model';
 import { Model } from './model';
 import Phone from './NativePhone';
 import type { Failure } from './words';
@@ -13,8 +13,7 @@ export class Store {
   private stopStatus?: () => void;
   private stopJoin?: () => void;
   private clock?: ReturnType<typeof setInterval>;
-  private isJoining = false;
-  private isLeaving = false;
+  private isMoving = false;
   look: Look = this.model.look(Date.now());
 
   readonly subscribe = (listener: () => void) => {
@@ -119,32 +118,43 @@ export class Store {
     }
   }
 
-  async join(form: api.JoinRequestJson) {
-    if (this.isJoining) return;
-    this.isJoining = true;
+  /** One at a time takes the phone from one space to another, into one or out of it. */
+  private async moving(ask: () => Promise<void>, refused = (failure: Failure) => this.model.failed(failure)) {
+    if (this.isMoving) return;
+    this.isMoving = true;
     try {
-      await allowVpn();
-      const { progress } = await call<api.JoinResponseJson>('Join', this.model.joinRequest(form));
-      this.change(() => this.model.joining(progress ?? {}));
+      await ask();
     } catch (failure) {
-      this.change(() => this.model.failed(failure as Failure));
+      this.change(() => refused(failure as Failure));
     } finally {
-      this.isJoining = false;
+      this.isMoving = false;
     }
   }
 
-  async leave() {
-    if (this.isLeaving) return;
-    this.isLeaving = true;
-    this.turned();
-    try {
-      await call('Leave', {});
-      this.change(() => this.model.left(Date.now()));
-    } catch (failure) {
-      this.change(() => this.model.failed(failure as Failure));
-    } finally {
-      this.isLeaving = false;
-    }
+  join(form: api.JoinRequestJson) {
+    return this.moving(async () => {
+      await allowVpn();
+      const { progress } = await call<api.JoinResponseJson>('Join', this.model.joinRequest(form));
+      this.change(() => this.model.joining(progress ?? {}, Date.now()));
+    });
+  }
+
+  leave(spaceId: string) {
+    return this.moving(async () => {
+      this.turned();
+      await call('Leave', { spaceId });
+      this.change(() => this.model.left(spaceId, Date.now()));
+    });
+  }
+
+  switchTo(space: Space) {
+    return this.moving(
+      async () => {
+        this.change(() => this.model.switches(space, Date.now()));
+        await call('ActivateSpace', { spaceId: space.id });
+      },
+      failure => this.model.switchRefused(failure),
+    );
   }
 
   async giveUpJoining() {

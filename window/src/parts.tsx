@@ -63,7 +63,7 @@ const ICONS = {
   remove: require('./icons/remove.xml'),
 };
 
-function Icon({ name, size, color }: { name: keyof typeof ICONS; size: number; color: Color }) {
+export function Icon({ name, size, color }: { name: keyof typeof ICONS; size: number; color: Color }) {
   return <Image source={ICONS[name]} style={{ width: size, height: size }} tintColor={useColors()[color]} />;
 }
 
@@ -255,6 +255,7 @@ type ChoiceProps = {
   picked: boolean;
   /** Why it does nothing. */
   under?: string;
+  value?: string;
   /** From 1, its place among those picked together; 0 where they have no order. */
   place?: number;
   off?: boolean;
@@ -262,13 +263,14 @@ type ChoiceProps = {
 };
 
 /** One of several to pick from. */
-export function Choice({ label, icon, under, picked, place, off, onPress }: ChoiceProps) {
+export function Choice({ label, icon, under, value, picked, place, off, onPress }: ChoiceProps) {
   const color = useColors()[off ? 'off' : picked ? 'blue' : 'dim'];
   return (
     <Row
       label={label}
       icon={icon}
       under={under === undefined ? undefined : { dot: 'off', says: under }}
+      value={value}
       off={off}
       role={place === undefined ? 'radio' : 'checkbox'}
       checked={picked}

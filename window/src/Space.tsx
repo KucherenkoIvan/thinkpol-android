@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { FlatList } from 'react-native';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { iconOf } from './appIcon';
 import type * as api from './gen/localapi_pb';
 import type { Action, Controls, EntryNode, Look } from './model';
 import { choiceText, tapped } from './model';
 import type { InstalledApp } from './NativePhone';
 import Phone from './NativePhone';
-import { Button, Card, Choice, Field, IconButton, Page, Row, Says, Segments, Slice, Switch, SwitchRow, Tile, Title } from './parts';
+import { Button, Card, Choice, Field, Icon, IconButton, Page, Row, Says, Segments, Slice, Switch, SwitchRow, Tile, Title } from './parts';
+import { askToLeave } from './Spaces';
 import { clean } from './words';
 
 /** The split tunnels by the agent's names, and as the app calls them. */
@@ -24,11 +25,19 @@ const RULE_ACTIONS: { value: api.AddressActionJson; label: string }[] = [
 ];
 
 type Act = (action: Action) => Promise<boolean>;
-type SpaceProps = { look: Look; controls: Controls; act: Act; onTurn: () => void; onLeave: () => void };
+type SpaceProps = {
+  look: Look;
+  /** The list of them. */
+  spaces: ReactNode;
+  controls: Controls;
+  act: Act;
+  onTurn: () => void;
+  onLeave: (id: string) => void;
+};
 /** A page over the main one; an entry node's transports by its id. */
-type Open = 'exit' | 'split tunnel' | 'addresses' | 'apps' | { nodeId: string };
+type Open = 'spaces' | 'exit' | 'split tunnel' | 'addresses' | 'apps' | { nodeId: string };
 
-export function Space({ look, controls, act, onTurn, onLeave }: SpaceProps) {
+export function Space({ look, spaces, controls, act, onTurn, onLeave }: SpaceProps) {
   const [open, setOpen] = useState<Open>();
   const turn = (to?: Open) => {
     onTurn();
@@ -37,6 +46,7 @@ export function Space({ look, controls, act, onTurn, onLeave }: SpaceProps) {
   const back = () => turn();
   const refusal = look.failure ? [look.failure] : [];
   const page = { lines: refusal, back };
+  if (open === 'spaces') return <Page title="Spaces" onBack={back} lines={refusal}>{spaces}</Page>;
   if (open === 'exit') {
     const pick = (name: string) => act({ method: 'SetExit', request: { exit: name }, shows: c => (c.exit = name) });
     const options = controls.exits.map(name => [name, name]);
@@ -54,17 +64,12 @@ export function Space({ look, controls, act, onTurn, onLeave }: SpaceProps) {
   if (node) return <Transports {...page} node={node} act={act} />;
 
   const { space, lan, exits, exit, rules, entryNodes, devices } = controls;
-  const askToLeave = () =>
-    Alert.alert(`Leave ${space}?`, 'This phone forgets its keys. Coming back takes a new join link.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: onLeave },
-    ]);
   const hasConnections = entryNodes.length + devices.length > 0;
   const splitTunnel = SPLIT_TUNNELS.find(([name]) => name === controls.splitTunnel)?.[1] ?? '';
   const toggle = (on: boolean) =>
     act({ method: on ? 'Connect' : 'Disconnect', request: {}, shows: c => (c.on = on) });
   const head = (
-    <Head look={look}>
+    <Head look={look} onPress={look.spaces.length > 1 ? () => turn('spaces') : undefined}>
       <Switch label="Connect" on={controls.on} onChange={toggle} />
     </Head>
   );
@@ -119,25 +124,37 @@ export function Space({ look, controls, act, onTurn, onLeave }: SpaceProps) {
         <Row label="Always-on VPN" onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')} />
       </Card>
       <Card>
-        <Row role="button" label={`Leave ${space}…`} onPress={askToLeave} />
+        <Row role="button" label={`Leave ${space.name}…`} onPress={() => askToLeave(space, onLeave)} />
       </Card>
     </Page>
   );
 }
 
 /** What is in use and how it does. */
-export function Head({ look, children }: { look: Look; children?: ReactNode }) {
+export function Head({ look, onPress, children }: { look: Look; onPress?: () => void; children?: ReactNode }) {
   return (
     <View style={styles.head}>
       <Tile eye={look.eye} size={54} />
-      <View style={styles.texts} accessibilityLiveRegion="polite">
-        <Says size={20} bold>
-          {look.title}
-        </Says>
+      <Pressable
+        accessible={onPress !== undefined}
+        accessibilityRole={onPress && 'button'}
+        accessibilityLiveRegion="polite"
+        disabled={!onPress}
+        onPress={onPress}
+        style={styles.texts}
+      >
+        <View style={styles.name}>
+          <View style={styles.shrinks}>
+            <Says size={20} bold>
+              {look.title}
+            </Says>
+          </View>
+          {onPress && <Icon name="chevron" size={16} color="dim" />}
+        </View>
         <Says size={14} color={look.eye === 'alarm' ? 'red' : 'dim'}>
           {look.says}
         </Says>
-      </View>
+      </Pressable>
       {children}
     </View>
   );
@@ -347,7 +364,9 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
 const styles = StyleSheet.create({
   nothing: { paddingTop: 24 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
-  texts: { flex: 1 },
+  texts: { flex: 1, minHeight: 48, justifyContent: 'center' },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  shrinks: { flexShrink: 1 },
   rule: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingLeft: 16, paddingVertical: 8 },
   prefix: { flexBasis: '70%', flexGrow: 1, flexShrink: 1 },
   add: { flexDirection: 'row', justifyContent: 'flex-end' },

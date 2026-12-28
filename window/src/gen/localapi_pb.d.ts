@@ -213,6 +213,13 @@ export declare type WatchServersRequest = Message<"thinkpol.localapi.v1.WatchSer
    * @generated from field: repeated string servers = 1;
    */
   servers: string[];
+
+  /**
+   * Somebody is looking: each also says every 10 s how it is now.
+   *
+   * @generated from field: bool now = 2;
+   */
+  now: boolean;
 };
 
 /**
@@ -225,6 +232,13 @@ export declare type WatchServersRequestJson = {
    * @generated from field: repeated string servers = 1;
    */
   servers?: string[];
+
+  /**
+   * Somebody is looking: each also says every 10 s how it is now.
+   *
+   * @generated from field: bool now = 2;
+   */
+  now?: boolean;
 };
 
 /**
@@ -259,6 +273,21 @@ export declare type WatchServersResponse = Message<"thinkpol.localapi.v1.WatchSe
    * @generated from field: repeated thinkpol.localapi.v1.WaitingJoinRequest waiting = 3;
    */
   waiting: WaitingJoinRequest[];
+
+  /**
+   * What it recorded of itself since its earlier answer, oldest first, at most some 15
+   * minutes back. Only the admin app's key opens them (telemetry.Open).
+   *
+   * @generated from field: repeated bytes records = 4;
+   */
+  records: Uint8Array[];
+
+  /**
+   * One made for this answer, with figures; only if asked for, and it isn't in records later.
+   *
+   * @generated from field: bytes now = 5;
+   */
+  now: Uint8Array;
 };
 
 /**
@@ -287,6 +316,21 @@ export declare type WatchServersResponseJson = {
    * @generated from field: repeated thinkpol.localapi.v1.WaitingJoinRequest waiting = 3;
    */
   waiting?: WaitingJoinRequestJson[];
+
+  /**
+   * What it recorded of itself since its earlier answer, oldest first, at most some 15
+   * minutes back. Only the admin app's key opens them (telemetry.Open).
+   *
+   * @generated from field: repeated bytes records = 4;
+   */
+  records?: string[];
+
+  /**
+   * One made for this answer, with figures; only if asked for, and it isn't in records later.
+   *
+   * @generated from field: bytes now = 5;
+   */
+  now?: string;
 };
 
 /**
@@ -774,48 +818,48 @@ export declare type DisconnectResponseJson = {
 export declare const DisconnectResponseSchema: GenMessage<DisconnectResponse, {jsonType: DisconnectResponseJson}>;
 
 /**
- * @generated from message thinkpol.localapi.v1.ListSpacesRequest
+ * @generated from message thinkpol.localapi.v1.ActivateSpaceRequest
  */
-export declare type ListSpacesRequest = Message<"thinkpol.localapi.v1.ListSpacesRequest"> & {
-};
-
-/**
- * @generated from message thinkpol.localapi.v1.ListSpacesRequest
- */
-export declare type ListSpacesRequestJson = {
-};
-
-/**
- * Describes the message thinkpol.localapi.v1.ListSpacesRequest.
- * Use `create(ListSpacesRequestSchema)` to create a new message.
- */
-export declare const ListSpacesRequestSchema: GenMessage<ListSpacesRequest, {jsonType: ListSpacesRequestJson}>;
-
-/**
- * @generated from message thinkpol.localapi.v1.ListSpacesResponse
- */
-export declare type ListSpacesResponse = Message<"thinkpol.localapi.v1.ListSpacesResponse"> & {
+export declare type ActivateSpaceRequest = Message<"thinkpol.localapi.v1.ActivateSpaceRequest"> & {
   /**
-   * @generated from field: repeated thinkpol.localapi.v1.Space spaces = 1;
+   * @generated from field: string space_id = 1;
    */
-  spaces: Space[];
+  spaceId: string;
 };
 
 /**
- * @generated from message thinkpol.localapi.v1.ListSpacesResponse
+ * @generated from message thinkpol.localapi.v1.ActivateSpaceRequest
  */
-export declare type ListSpacesResponseJson = {
+export declare type ActivateSpaceRequestJson = {
   /**
-   * @generated from field: repeated thinkpol.localapi.v1.Space spaces = 1;
+   * @generated from field: string space_id = 1;
    */
-  spaces?: SpaceJson[];
+  spaceId?: string;
 };
 
 /**
- * Describes the message thinkpol.localapi.v1.ListSpacesResponse.
- * Use `create(ListSpacesResponseSchema)` to create a new message.
+ * Describes the message thinkpol.localapi.v1.ActivateSpaceRequest.
+ * Use `create(ActivateSpaceRequestSchema)` to create a new message.
  */
-export declare const ListSpacesResponseSchema: GenMessage<ListSpacesResponse, {jsonType: ListSpacesResponseJson}>;
+export declare const ActivateSpaceRequestSchema: GenMessage<ActivateSpaceRequest, {jsonType: ActivateSpaceRequestJson}>;
+
+/**
+ * @generated from message thinkpol.localapi.v1.ActivateSpaceResponse
+ */
+export declare type ActivateSpaceResponse = Message<"thinkpol.localapi.v1.ActivateSpaceResponse"> & {
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.ActivateSpaceResponse
+ */
+export declare type ActivateSpaceResponseJson = {
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.ActivateSpaceResponse.
+ * Use `create(ActivateSpaceResponseSchema)` to create a new message.
+ */
+export declare const ActivateSpaceResponseSchema: GenMessage<ActivateSpaceResponse, {jsonType: ActivateSpaceResponseJson}>;
 
 /**
  * @generated from message thinkpol.localapi.v1.SetSplitTunnelRequest
@@ -1351,12 +1395,24 @@ export declare const QuitResponseSchema: GenMessage<QuitResponse, {jsonType: Qui
  * @generated from message thinkpol.localapi.v1.LeaveRequest
  */
 export declare type LeaveRequest = Message<"thinkpol.localapi.v1.LeaveRequest"> & {
+  /**
+   * Empty: the active one.
+   *
+   * @generated from field: string space_id = 1;
+   */
+  spaceId: string;
 };
 
 /**
  * @generated from message thinkpol.localapi.v1.LeaveRequest
  */
 export declare type LeaveRequestJson = {
+  /**
+   * Empty: the active one.
+   *
+   * @generated from field: string space_id = 1;
+   */
+  spaceId?: string;
 };
 
 /**
@@ -3808,7 +3864,7 @@ export declare type DiagResolverJson = {
 export declare const DiagResolverSchema: GenMessage<DiagResolver, {jsonType: DiagResolverJson}>;
 
 /**
- * A space the node is enrolled in, by id.
+ * A space the machine is in.
  *
  * @generated from message thinkpol.localapi.v1.Space
  */
@@ -3819,13 +3875,37 @@ export declare type Space = Message<"thinkpol.localapi.v1.Space"> & {
   id: string;
 
   /**
+   * The one the machine runs, at most one of them.
+   *
    * @generated from field: bool active = 2;
    */
   active: boolean;
+
+  /**
+   * From its map; empty where that gives none. Two spaces may have the same.
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * What the machine takes into it.
+   *
+   * @generated from field: thinkpol.localapi.v1.Mode mode = 4;
+   */
+  mode: Mode;
+
+  /**
+   * Its files on this machine don't read, which the service's log explains, so it has no
+   * name or mode here and can't be activated, only left.
+   *
+   * @generated from field: bool unreadable = 5;
+   */
+  unreadable: boolean;
 };
 
 /**
- * A space the node is enrolled in, by id.
+ * A space the machine is in.
  *
  * @generated from message thinkpol.localapi.v1.Space
  */
@@ -3836,9 +3916,33 @@ export declare type SpaceJson = {
   id?: string;
 
   /**
+   * The one the machine runs, at most one of them.
+   *
    * @generated from field: bool active = 2;
    */
   active?: boolean;
+
+  /**
+   * From its map; empty where that gives none. Two spaces may have the same.
+   *
+   * @generated from field: string name = 3;
+   */
+  name?: string;
+
+  /**
+   * What the machine takes into it.
+   *
+   * @generated from field: thinkpol.localapi.v1.Mode mode = 4;
+   */
+  mode?: ModeJson;
+
+  /**
+   * Its files on this machine don't read, which the service's log explains, so it has no
+   * name or mode here and can't be activated, only left.
+   *
+   * @generated from field: bool unreadable = 5;
+   */
+  unreadable?: boolean;
 };
 
 /**
@@ -3860,7 +3964,7 @@ export declare type Status = Message<"thinkpol.localapi.v1.Status"> & {
   isolation: string;
 
   /**
-   * The active space.
+   * The active space; empty in none.
    *
    * @generated from field: string space_id = 2;
    */
@@ -4083,6 +4187,14 @@ export declare type Status = Message<"thinkpol.localapi.v1.Status"> & {
    * @generated from field: repeated string apps = 34;
    */
   apps: string[];
+
+  /**
+   * The machine's spaces, in no space too; none on a node that runs closed off. By name,
+   * then id.
+   *
+   * @generated from field: repeated thinkpol.localapi.v1.Space spaces = 35;
+   */
+  spaces: Space[];
 };
 
 /**
@@ -4098,7 +4210,7 @@ export declare type StatusJson = {
   isolation?: string;
 
   /**
-   * The active space.
+   * The active space; empty in none.
    *
    * @generated from field: string space_id = 2;
    */
@@ -4321,6 +4433,14 @@ export declare type StatusJson = {
    * @generated from field: repeated string apps = 34;
    */
   apps?: string[];
+
+  /**
+   * The machine's spaces, in no space too; none on a node that runs closed off. By name,
+   * then id.
+   *
+   * @generated from field: repeated thinkpol.localapi.v1.Space spaces = 35;
+   */
+  spaces?: SpaceJson[];
 };
 
 /**
@@ -5394,6 +5514,21 @@ export declare type Neighbor = Message<"thinkpol.localapi.v1.Neighbor"> & {
    * @generated from field: bool suspended = 11;
    */
   suspended: boolean;
+
+  /**
+   * Unset while up or suspended.
+   *
+   * @generated from field: google.protobuf.Timestamp down_since = 12;
+   */
+  downSince?: Timestamp | undefined;
+
+  /**
+   * Why a link to it, or a dial, last failed; it stays once another is up: "no_answer",
+   * "closed", "refused", "given_up" or "unreachable". Empty: none did.
+   *
+   * @generated from field: string last_failure = 13;
+   */
+  lastFailure: string;
 };
 
 /**
@@ -5457,6 +5592,21 @@ export declare type NeighborJson = {
    * @generated from field: bool suspended = 11;
    */
   suspended?: boolean;
+
+  /**
+   * Unset while up or suspended.
+   *
+   * @generated from field: google.protobuf.Timestamp down_since = 12;
+   */
+  downSince?: TimestampJson;
+
+  /**
+   * Why a link to it, or a dial, last failed; it stays once another is up: "no_answer",
+   * "closed", "refused", "given_up" or "unreachable". Empty: none did.
+   *
+   * @generated from field: string last_failure = 13;
+   */
+  lastFailure?: string;
 };
 
 /**
@@ -6438,14 +6588,23 @@ export declare const LocalService: GenService<{
     output: typeof DisconnectResponseSchema;
   },
   /**
-   * ListSpaces lists the spaces the node is enrolled in; one is active.
+   * ActivateSpace has a device run another space of Status.spaces in place of the active
+   * one, or of none. It returns once the active one has stopped; the service then goes on
+   * from the other's files, so the API is gone for a moment. It is over once Status.space_id
+   * is that space's. A device that was connected connects there, one that
+   * wasn't doesn't; the kill switch stays on throughout, but a space in mode lan has none.
+   * A joining by a link is given up, as by StopJoin. The active space's id changes nothing.
    *
-   * @generated from rpc thinkpol.localapi.v1.LocalService.ListSpaces
+   * INVALID_ARGUMENT "unknown_space"; FAILED_PRECONDITION "space_unreadable", with the
+   * active one going on, "closed_off", and "files_elsewhere" for a service started with
+   * -map or -no-config.
+   *
+   * @generated from rpc thinkpol.localapi.v1.LocalService.ActivateSpace
    */
-  listSpaces: {
+  activateSpace: {
     methodKind: "unary";
-    input: typeof ListSpacesRequestSchema;
-    output: typeof ListSpacesResponseSchema;
+    input: typeof ActivateSpaceRequestSchema;
+    output: typeof ActivateSpaceResponseSchema;
   },
   /**
    * SetSplitTunnel sets what the device sends into the tunnel: "space",
@@ -6482,6 +6641,8 @@ export declare const LocalService: GenService<{
    * device's preferences, in effect at once: while it is on and the
    * tunnel is down, nothing leaves but traffic to the entry nodes (and to
    * the local network, if that is allowed). FAILED_PRECONDITION "closed_off" on a node that runs closed off.
+   * It also works on a machine in no space, which a kill switch left on keeps off the
+   * network.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.SetKillSwitch
    */
@@ -6603,14 +6764,15 @@ export declare const LocalService: GenService<{
     output: typeof QuitResponseSchema;
   },
   /**
-   * Leave takes the machine out of its space: as Quit it turns the kill switch
-   * off and takes the data plane down, then it removes the machine's keys, the
-   * space's map and lists and the member's choices. The service goes on as on a
-   * machine that is in no space, so the API is gone for a moment. It needs no
-   * server, and works after the admin removed the machine; the admin isn't told.
+   * Leave takes the machine out of one space. Out of the active one: as Quit it turns the
+   * kill switch off and takes the data plane down, then it removes the machine's keys, the
+   * space's map and lists and the member's choices for it. The service goes on as on a
+   * machine in no space, so the API is gone for a moment; its other spaces stay in
+   * Status.spaces, none active. Out of another one: its files go, and nothing else changes.
+   * It needs no server, and works after the admin removed the machine; the admin isn't told.
    * It fails as Quit does, and then the machine is still in the space.
-   * FAILED_PRECONDITION "no_space", "closed_off", and "files_elsewhere" for a service
-   * started with -map or -no-config.
+   * INVALID_ARGUMENT "unknown_space"; FAILED_PRECONDITION "no_space", "closed_off", and
+   * "files_elsewhere" for a service started with -map or -no-config.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.Leave
    */
@@ -6649,7 +6811,8 @@ export declare const LocalService: GenService<{
    * checked against the node's space and signing key, saved, and picked up
    * within seconds. The map's signature protects it, not who calls.
    * Handing in the map the node already has succeeds. FAILED_PRECONDITION
-   * "map_refused" for one that isn't the space's or is damaged,
+   * "space_not_active" for one of another space of Status.spaces, "map_refused" for one that
+   * is neither's or is damaged,
    * "map_not_newer" for an older one, or another of the same version.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.HandInMap
@@ -6678,10 +6841,17 @@ export declare const LocalService: GenService<{
    * Join asks to join a space by a link (docs/design/control-plane.md "A
    * device joins by a link") and returns at once. The service goes on with
    * it until it is over or StopJoin, whoever watches. The same link again
-   * changes nothing, its name and switches included; another one replaces it. INVALID_ARGUMENT "bad_link",
-   * "nothing_asked" (neither lan nor tunnel) or "bad_name";
-   * FAILED_PRECONDITION "already_in_space", "closed_off" or
-   * "config_differs" (the machine's config.json lacks the link's transport).
+   * changes nothing, its name and switches included; another one replaces it.
+   *
+   * A machine in a space stops there first, and the API is gone for a moment: it is in none
+   * until it has joined, and stays so if it doesn't. The space it was in stays in
+   * Status.spaces, for ActivateSpace. A kill switch that is on stays on. What is refused
+   * changes nothing.
+   *
+   * INVALID_ARGUMENT "bad_link", "nothing_asked" (neither lan nor tunnel) or "bad_name";
+   * FAILED_PRECONDITION "already_in_space" for a link to a space of Status.spaces,
+   * "closed_off", "config_differs" (the machine's config.json lacks the link's transport),
+   * or "files_elsewhere" in a space, as ActivateSpace.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.Join
    */
@@ -6706,6 +6876,8 @@ export declare const LocalService: GenService<{
   /**
    * StopJoin gives the joining up and forgets the link. The join request stays
    * on the server until the link ends. Without a Join it does nothing.
+   * The machine stays in no space. FAILED_PRECONDITION "already_in_space" once it is in one,
+   * "closed_off".
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.StopJoin
    */
@@ -6717,8 +6889,9 @@ export declare const LocalService: GenService<{
   /**
    * MakeKeys makes the keys of the computer that a space begins on
    * (docs/design/control-plane.md "A new space") and returns the public ones; asked
-   * again, the same ones. The private ones stay with the service. It ends a
-   * joining by a link. FAILED_PRECONDITION "already_in_space", "closed_off".
+   * again, the same ones. The private ones stay with the service. In no space it ends a
+   * joining by a link. It works in a space too, which goes on until HandInFirstMap.
+   * FAILED_PRECONDITION "closed_off", and "files_elsewhere" in a space, as ActivateSpace.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.MakeKeys
    */
@@ -6731,9 +6904,10 @@ export declare const LocalService: GenService<{
    * HandInFirstMap makes the machine a node of a space, with MakeKeys' keys:
    * connected, in the mode that its switches in the map say, with the kill
    * switch on in mode tunnel. The service goes on as that node, so the
-   * API is gone for a moment. FAILED_PRECONDITION "map_refused" for a map that is
-   * damaged, not that space's or not for those keys, "config_differs" (the machine's
-   * config.json has no transport of its links), "already_in_space", "closed_off".
+   * API is gone for a moment; a space that was active stays in Status.spaces.
+   * FAILED_PRECONDITION "map_refused" for a map that is damaged, not that space's or not for
+   * those keys, "config_differs" (the machine's config.json has no transport of its links),
+   * "already_in_space" for a space the machine is in, "closed_off", "files_elsewhere".
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.HandInFirstMap
    */
