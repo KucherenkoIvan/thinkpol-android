@@ -223,7 +223,11 @@ export function Choice({ label, picked, place, off, onPress }: ChoiceProps) {
       checked={picked}
       onPress={onPress ?? (() => {})}
     >
-      <View style={[styles.middle, styles.ring, { borderColor: color }, picked && { backgroundColor: color }]}>
+      <View
+        // A tick is said already, a place isn't.
+        importantForAccessibility={place ? 'auto' : 'no-hide-descendants'}
+        style={[styles.middle, styles.ring, { borderColor: color }, picked && { backgroundColor: color }]}
+      >
         {picked && (
           <Says size={14} bold color="onBlue">
             {place ? String(place) : '✓'}

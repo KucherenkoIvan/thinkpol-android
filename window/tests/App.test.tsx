@@ -1,0 +1,275 @@
+import { AppState, BackHandler, Linking, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
+import { App } from '../src/App';
+import { SCENES, Standin } from './standin';
+
+let mockAgent: Standin;
+const mockPhone = { askForVpn: jest.fn(async () => true), alwaysOn: jest.fn(async () => true) };
+jest.mock('../src/NativeAgent', () => ({
+  __esModule: true,
+  get default() {
+    return mockAgent;
+  },
+}));
+jest.mock('../src/NativePhone', () => ({
+  __esModule: true,
+  get default() {
+    return mockPhone;
+  },
+}));
+
+let app: ReactTestRenderer;
+let openLink: (event: { url: string }) => void;
+let appState: (state: string) => void;
+let goBack: (() => boolean)[];
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockAgent = new Standin();
+  mockPhone.askForVpn.mockResolvedValue(true);
+  mockPhone.alwaysOn.mockResolvedValue(true);
+  goBack = [];
+  jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+  jest.spyOn(Linking, 'sendIntent').mockResolvedValue();
+  jest.spyOn(Linking, 'addEventListener').mockImplementation(((_: string, listener: any) => {
+    openLink = listener;
+    return { remove: jest.fn() };
+  }) as any);
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, listener: any) => {
+    appState = listener;
+    return { remove: jest.fn() };
+  }) as any);
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation(((_: string, listener: any) => {
+    goBack.push(listener);
+    return { remove: () => goBack.splice(goBack.indexOf(listener), 1) };
+  }) as any);
+});
+
+afterEach(() => act(() => app.unmount()));
+
+const settle = (then: () => void = () => {}, ms = 10) =>
+  act(async () => {
+    then();
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+const pass = (ms: number) => settle(undefined, ms);
+
+async function show(scene: string) {
+  mockAgent.play(scene);
+  await act(async () => void (app = create(<App />)));
+  await settle();
+}
+
+const texts = () => app.root.findAllByType(Text).map(text => text.props.children as string);
+// Pressable is a memo, which the tree has by what is in it.
+const pressables = () =>
+  app.root.findAll(({ type, props }) => type === (Pressable as any).type && props.onPress !== undefined);
+const says = (p: ReactTestInstance): string =>
+  p.props.accessibilityLabel ?? p.findAllByType(Text).map(text => text.props.children)[0];
+
+function control(label: string): ReactTestInstance {
+  const found = pressables().filter(p => says(p) === label);
+  if (found.length !== 1) throw new Error(`${found.length} of ${label} in ${pressables().map(says)}`);
+  return found[0]!;
+}
+
+async function press(label: string) {
+  const { disabled, onPress } = control(label).props;
+  if (disabled) throw new Error(`${label} is off`);
+  await settle(onPress);
+}
+
+const isOff = (label: string) => control(label).props.disabled === true;
+const isChecked = (label: string) => control(label).props.accessibilityState.checked;
+const field = (label: string) => app.root.findAllByType(TextInput).find(f => f.props.accessibilityLabel === label)!;
+const type = (label: string, text: string) => settle(() => field(label).props.onChangeText(text));
+
+test.each([
+  ['connected', ['home', 'Internet through relay-home', 'udp, 14 ms', 'reality, 48 ms', 'Always-on VPN']],
+  ['disconnected', ['home', 'Not connected', 'Automatic']],
+  ['connecting', ['Connecting…']],
+  ['no server answers', ['No server answers', 'no answer']],
+  ['lan', ['LAN']],
+  ['no space', ['Join a space', 'Join link', 'Reach other machines', 'Internet through the space']],
+  ['reaching', ['Reaching the server…', '– – –', 'Stop joining']],
+  ['waiting', ['Waiting for approval', '417 702', 'whoever sent the link', 'Until']],
+  ['approved', ['Approved']],
+  ['declined', ['Join a space', 'Declined']],
+  ['used', ['Join a space', 'Another machine used the join link']],
+  ['ended', ['Join a space', 'The join link has ended']],
+  ['problems', ['Private DNS set by hand', 'Split tunnel not in place', 'A new one']],
+  ['exit node silent', ['The exit node doesn’t answer']],
+  ['transports picked', ['udp, reality', 'Off']],
+  ['device linked', ['old-laptop', 'p2p, 7 ms']],
+  ['no exit', ['LAN', 'None']],
+  ['no exit in use', ['Connected', 'None']],
+  ['retrying', ['Can’t connect']],
+  ['removed', ['Removed from the space']],
+])('%s is shown, with controls big enough to touch', async (scene, wanted) => {
+  await show(scene);
+  if (SCENES[scene]!.join) await settle();
+  expect(texts()).toEqual(expect.arrayContaining(wanted));
+  if (SCENES[scene]!.status.connection !== undefined) expect(pressables()).not.toEqual([]);
+  for (const p of pressables()) {
+    const { height, minHeight = height } = StyleSheet.flatten(p.props.style);
+    expect([says(p), minHeight >= 48]).toEqual([says(p), true]);
+  }
+});
+
+test('every choice of the main screen reaches the agent and is shown', async () => {
+  await show('connected');
+  const lastCall = () => mockAgent.calls.at(-1);
+
+  await press('Connected');
+  expect(lastCall()).toEqual(['Disconnect', {}]);
+  expect([isChecked('Connected'), texts().includes('Not connected')]).toEqual([false, true]);
+  await press('Connected');
+  expect(lastCall()).toEqual(['Connect', {}]);
+  expect(mockPhone.askForVpn).toHaveBeenCalledTimes(1);
+
+  await press('Exit');
+  expect(isChecked('relay-home')).toBe(true);
+  await press('relay-2');
+  expect(lastCall()).toEqual(['SetExit', { exit: 'relay-2' }]);
+  expect(texts()).toContain('Internet through relay-2');
+
+  await press('Through the tunnel');
+  await press('All but domestic');
+  expect(lastCall()).toEqual(['SetSplitTunnel', { splitTunnel: 'domestic-direct' }]);
+  expect(texts()).toContain('All but domestic');
+
+  await press('LAN');
+  expect(lastCall()).toEqual(['SetMode', { mode: 'MODE_LAN' }]);
+  expect(['Exit', 'Through the tunnel', 'Addresses'].map(isOff)).toEqual([true, true, true]);
+  await press('Tunnel');
+  expect(lastCall()).toEqual(['SetMode', { mode: 'MODE_TUNNEL' }]);
+
+  await press('Always-on VPN');
+  expect(Linking.sendIntent).toHaveBeenCalledWith('android.net.vpn.SETTINGS');
+});
+
+test('transports are picked in order; one for when the others fail is grey', async () => {
+  await show('connected');
+  const choice = () => mockAgent.calls.at(-1)![1];
+  await press('relay-home');
+  await press('udp');
+  await press('reality');
+  expect(choice()).toEqual({ nodeId: 'a1', choice: { order: ['udp', 'reality'] } });
+  const shown = (label: string) => control(label).findAllByType(Text).map(text => text.props.children);
+  expect([shown('udp'), shown('reality')]).toEqual([['udp', '1'], ['reality', '2']]);
+  await press('udp');
+  await press('reality');
+  expect(choice()).toEqual({ nodeId: 'a1', choice: { off: true } });
+  expect(isChecked('Off')).toBe(true);
+  await press('Automatic');
+  expect(choice()).toEqual({ nodeId: 'a1', choice: {} });
+  await press('Back');
+
+  await press('relay-2');
+  expect(isOff('udp')).toBe(true);
+  // The page goes when its node does.
+  await settle(() => {
+    mockAgent.status.entryNodes!.pop();
+    mockAgent.tell();
+  });
+  expect(texts()).toContain('This phone');
+});
+
+test('addresses are added, changed and removed; a refused one is back in the field', async () => {
+  await show('connected');
+  const rules = () => mockAgent.calls.at(-1)![1].rules;
+  await press('Addresses');
+  await press('Add');
+  expect(mockAgent.calls).toEqual([]);
+
+  mockAgent.refusal = { code: 'bad_address_rule' };
+  await type('Address', ' home ');
+  await press('Add');
+  expect(texts()).toContain('Not an address');
+  expect(field('Address').props.value).toBe('home');
+  await settle(() => mockAgent.tell());
+
+  await type('Address', '198.51.100.7');
+  await press('Add');
+  expect(rules()).toEqual([
+    { prefix: '203.0.113.0/24', action: 'ADDRESS_ACTION_DIRECT' },
+    { prefix: '198.51.100.7', action: 'ADDRESS_ACTION_DIRECT' },
+  ]);
+  expect(field('Address').props.value).toBe('');
+  await press('Remove 203.0.113.0/24');
+  await press('Blocked');
+  expect(rules()).toEqual([{ prefix: '198.51.100.7', action: 'ADDRESS_ACTION_BLOCK' }]);
+
+  // Android's own back leaves the page.
+  await settle(() => goBack.at(-1)!());
+  expect(texts()).toContain('This phone');
+  expect(goBack).toEqual([]);
+});
+
+test('without an exit there is only LAN to pick', async () => {
+  await show('no exit');
+  expect(isOff('Tunnel') && isOff('Exit')).toBe(true);
+});
+
+test('a pasted link is joined, waited for and given up', async () => {
+  await show('no space');
+  await type('Join link', ' thinkpol://join/x ');
+  await type('Name', 'pixel-9');
+  await press('Internet through the space');
+  mockAgent.refusal = { code: 'bad_link' };
+  await press('Join');
+  expect(texts()).toContain('Not a whole join link');
+  await press('Join');
+  expect(mockAgent.calls.at(-1)).toEqual([
+    'Join',
+    { link: 'thinkpol://join/x', name: 'pixel-9', lan: true, tunnel: false },
+  ]);
+  expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702']));
+
+  await press('Stop joining');
+  expect(mockAgent.calls.at(-1)).toEqual(['StopJoin', {}]);
+  expect(texts()).toContain('Join a space');
+});
+
+test('an opened link needs no field, and can be let go', async () => {
+  jest.mocked(Linking.getInitialURL).mockResolvedValue('thinkpol://join/opened');
+  await show('no space');
+  expect(field('Join link')).toBeUndefined();
+  await press('Cancel');
+  expect(field('Join link')).toBeDefined();
+  await settle(() => openLink({ url: 'thinkpol://join/again' }));
+  await press('Join');
+  expect(mockAgent.calls.at(-1)![1].link).toBe('thinkpol://join/again');
+});
+
+test('the member who doesn’t allow the VPN is not connected', async () => {
+  mockPhone.askForVpn.mockResolvedValue(false);
+  await show('disconnected');
+  await press('Connected');
+  expect(mockAgent.calls).toEqual([]);
+  expect(texts()).toContain('VPN not allowed');
+  await settle(() => mockAgent.tell());
+  expect(isChecked('Connected')).toBe(false);
+});
+
+test('the agent is followed only while the app is in front, and again once it is back', async () => {
+  await show('waiting');
+  expect(mockAgent.watched()).toEqual(['WatchStatus', 'WatchJoin']);
+  await settle(() => appState('background'));
+  expect(mockAgent.watched()).toEqual([]);
+  await settle(() => appState('active'));
+  expect(mockAgent.watched()).toEqual(['WatchStatus', 'WatchJoin']);
+  expect(texts()).toContain('417 702');
+
+  await settle(() => mockAgent.stop());
+  await pass(5_000);
+  expect(texts()).toContain('Starting…');
+  await pass(20_000);
+  expect(texts()).toContain('Not running');
+  mockAgent.running = true;
+  mockAgent.play('connected');
+  await pass(1_100);
+  expect(texts()).toContain('Internet through relay-home');
+  expect(mockAgent.watched()).toEqual(['WatchStatus']);
+});
