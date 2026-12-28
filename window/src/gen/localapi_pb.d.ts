@@ -818,6 +818,50 @@ export declare type DisconnectResponseJson = {
 export declare const DisconnectResponseSchema: GenMessage<DisconnectResponse, {jsonType: DisconnectResponseJson}>;
 
 /**
+ * @generated from message thinkpol.localapi.v1.RefreshRequest
+ */
+export declare type RefreshRequest = Message<"thinkpol.localapi.v1.RefreshRequest"> & {
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.RefreshRequest
+ */
+export declare type RefreshRequestJson = {
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.RefreshRequest.
+ * Use `create(RefreshRequestSchema)` to create a new message.
+ */
+export declare const RefreshRequestSchema: GenMessage<RefreshRequest, {jsonType: RefreshRequestJson}>;
+
+/**
+ * @generated from message thinkpol.localapi.v1.RefreshResponse
+ */
+export declare type RefreshResponse = Message<"thinkpol.localapi.v1.RefreshResponse"> & {
+  /**
+   * @generated from field: thinkpol.localapi.v1.Status status = 1;
+   */
+  status?: Status | undefined;
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.RefreshResponse
+ */
+export declare type RefreshResponseJson = {
+  /**
+   * @generated from field: thinkpol.localapi.v1.Status status = 1;
+   */
+  status?: StatusJson;
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.RefreshResponse.
+ * Use `create(RefreshResponseSchema)` to create a new message.
+ */
+export declare const RefreshResponseSchema: GenMessage<RefreshResponse, {jsonType: RefreshResponseJson}>;
+
+/**
  * @generated from message thinkpol.localapi.v1.ActivateSpaceRequest
  */
 export declare type ActivateSpaceRequest = Message<"thinkpol.localapi.v1.ActivateSpaceRequest"> & {
@@ -5083,8 +5127,9 @@ export declare type Health = Message<"thinkpol.localapi.v1.Health"> & {
    * What the node rejects of the map, because its config.json doesn't list it:
    * a switch ("relay"), a "udp listener", a "link to <node> over
    * udp", a default ("transports.udp"); or because the node can't use it: a default
-   * ("transports.udp.idle_check"). reason is the problem it is under,
-   * "switch_not_allowed", "transport_not_allowed" or "default_not_usable".
+   * ("transports.udp.idle_check"), a listener on a system without the gate. reason is the
+   * problem it is under, "switch_not_allowed", "transport_not_allowed",
+   * "default_not_usable" or "listener_linux_only".
    *
    * @generated from field: repeated thinkpol.localapi.v1.Skip rejected = 4;
    */
@@ -5130,8 +5175,9 @@ export declare type HealthJson = {
    * What the node rejects of the map, because its config.json doesn't list it:
    * a switch ("relay"), a "udp listener", a "link to <node> over
    * udp", a default ("transports.udp"); or because the node can't use it: a default
-   * ("transports.udp.idle_check"). reason is the problem it is under,
-   * "switch_not_allowed", "transport_not_allowed" or "default_not_usable".
+   * ("transports.udp.idle_check"), a listener on a system without the gate. reason is the
+   * problem it is under, "switch_not_allowed", "transport_not_allowed",
+   * "default_not_usable" or "listener_linux_only".
    *
    * @generated from field: repeated thinkpol.localapi.v1.Skip rejected = 4;
    */
@@ -5703,7 +5749,7 @@ export declare type Link = Message<"thinkpol.localapi.v1.Link"> & {
   /**
    * The shortest round trip of its latest few seconds of samples, zero
    * before one: tens of seconds old on an idle link. rtt is the probes'
-   * smoothed one, which a link busy both ways doesn't send.
+   * smoothed one, or a refresh's own; a link busy both ways sends none by itself.
    *
    * @generated from field: google.protobuf.Duration min_rtt = 17;
    */
@@ -5830,7 +5876,7 @@ export declare type LinkJson = {
   /**
    * The shortest round trip of its latest few seconds of samples, zero
    * before one: tens of seconds old on an idle link. rtt is the probes'
-   * smoothed one, which a link busy both ways doesn't send.
+   * smoothed one, or a refresh's own; a link busy both ways sends none by itself.
    *
    * @generated from field: google.protobuf.Duration min_rtt = 17;
    */
@@ -6586,6 +6632,22 @@ export declare const LocalService: GenService<{
     methodKind: "unary";
     input: typeof DisconnectRequestSchema;
     output: typeof DisconnectResponseSchema;
+  },
+  /**
+   * Refresh asks how the device's links are now: one that is up is measured, one that
+   * failed is dialed without its wait, and one at rest is woken, where this end dials it.
+   * It returns once each has answered or failed, after 10 s at the latest. A call while one
+   * is under way, or within 2 s of its end, asks nothing new. A device that is disconnected
+   * or in no space does nothing. A direct link's ways that failed lately keep their wait,
+   * which spares the other device. FAILED_PRECONDITION "closed_off" on a node that runs closed
+   * off.
+   *
+   * @generated from rpc thinkpol.localapi.v1.LocalService.Refresh
+   */
+  refresh: {
+    methodKind: "unary";
+    input: typeof RefreshRequestSchema;
+    output: typeof RefreshResponseSchema;
   },
   /**
    * ActivateSpace has a device run another space of Status.spaces in place of the active

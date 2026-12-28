@@ -1,4 +1,4 @@
-import { Alert, AppState, BackHandler, Image, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Linking, PermissionsAndroid, Pressable, RefreshControl, StyleSheet, Text, TextInput } from 'react-native';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 import { act, create } from 'react-test-renderer';
 import { App } from '../src/App';
@@ -115,6 +115,36 @@ test.each([
     const { height, minHeight = height } = StyleSheet.flatten(p.props.style);
     expect([says(p), minHeight >= 48]).toEqual([says(p), true]);
   }
+});
+
+test('a pull on the main screen asks every link, until the agent has answered', async () => {
+  const pull = () => app.root.findByType(RefreshControl).props;
+  await show('connected');
+  mockAgent.refreshesIn = 3_000;
+  await settle(() => pull().onRefresh());
+  expect([mockAgent.calls.at(-1), pull().refreshing]).toEqual([['Refresh', {}], true]);
+  mockAgent.status.dataPlane!.neighbors![0]!.rtt = '0.021s';
+  await pass(2_980);
+  expect(pull().refreshing).toBe(true);
+  await pass(20);
+  expect([texts().includes('udp, 21 ms'), pull().refreshing]).toEqual([true, false]);
+
+  // Disconnected there is nothing to ask, and a refusal says nothing.
+  mockAgent.refreshesIn = 0;
+  await settle(() => mockAgent.play('disconnected'));
+  const before = texts();
+  mockAgent.refusal = { code: 'unimplemented' };
+  await settle(() => pull().onRefresh());
+  expect([texts(), pull().refreshing]).toEqual([before, false]);
+
+  mockAgent.refreshesIn = 1e9;
+  await settle(() => pull().onRefresh());
+  expect(pull().refreshing).toBe(true);
+  await pass(12_000);
+  expect(pull().refreshing).toBe(false);
+
+  await press('Exit');
+  expect(app.root.findAllByType(RefreshControl)).toEqual([]);
 });
 
 test('every choice of the main screen reaches the agent and is shown', async () => {

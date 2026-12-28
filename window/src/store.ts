@@ -118,6 +118,18 @@ export class Store {
     }
   }
 
+  /**
+   * Asks how every link is now. The status goes on saying what is wrong, so a failure of this says nothing.
+   * The agent takes 10 s at most, but one that is away may never answer.
+   */
+  refresh(): Promise<void> {
+    const answered = call<api.RefreshResponseJson>('Refresh', {}).then(
+      ({ status }) => this.change(() => this.model.heard(status ?? {}, Date.now())),
+      () => {},
+    );
+    return Promise.race([answered, new Promise<void>(late => setTimeout(late, 12_000))]);
+  }
+
   /** One at a time takes the phone from one space to another, into one or out of it. */
   private async moving(ask: () => Promise<void>, refused = (failure: Failure) => this.model.failed(failure)) {
     if (this.isMoving) return;

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { Children, Fragment, useEffect } from 'react';
+import { Children, Fragment, useEffect, useState } from 'react';
 import type { FlatListProps } from 'react-native';
 import {
   ActivityIndicator,
@@ -7,6 +7,7 @@ import {
   FlatList,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -103,11 +104,13 @@ type PageProps = {
   /** Rows under the rest, of which only those near the screen are there. */
   list?: FlatListProps<any> & { ref: Ref<FlatList> };
   foot?: ReactNode;
+  /** What a pull at the top does, until it ends. */
+  onRefresh?: () => Promise<void>;
   children?: ReactNode;
 };
 
 /** A screen: its bar or its head, what is wrong, the rest, and the buttons at its foot. */
-export function Page({ title, head, onBack, top, lines, list, foot, children }: PageProps) {
+export function Page({ title, head, onBack, top, lines, list, foot, onRefresh, children }: PageProps) {
   const colors = useColors();
   useEffect(() => {
     if (!onBack) return;
@@ -152,12 +155,36 @@ export function Page({ title, head, onBack, top, lines, list, foot, children }: 
           windowSize={5}
         />
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, styles.rest]} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[styles.body, styles.rest]}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={onRefresh && <Pull onRefresh={onRefresh} />}
+        >
           {rest}
         </ScrollView>
       )}
       {foot && <View style={styles.foot}>{foot}</View>}
     </View>
+  );
+}
+
+/** React Native gives it the scrolling part to hold. */
+function Pull({ onRefresh, ...holds }: { onRefresh: () => Promise<void> }) {
+  const colors = useColors();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await onRefresh();
+    setRefreshing(false);
+  };
+  return (
+    <RefreshControl
+      {...holds}
+      refreshing={refreshing}
+      onRefresh={refresh}
+      colors={[colors.blue]}
+      progressBackgroundColor={colors.card}
+    />
   );
 }
 
