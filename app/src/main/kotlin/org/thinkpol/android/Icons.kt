@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.FileOutputStream
 
-/** The installed apps' icons as pictures the window loads by address: `<app>?size=<pixels>`. */
+/** The installed apps' icons, which the window loads by address: `<app>?size=<pixels>`. */
 class Icons : ContentProvider() {
     override fun onCreate() = true
 

@@ -260,13 +260,13 @@ test('a search shows the apps that match and keeps what is picked', async () => 
   await press('Apps');
   const rows = () => pressables().map(says);
   await type('Search', ' BAN');
-  expect(rows()).toEqual(['Back', 'Clear', 'Bank']);
+  expect(rows()).toEqual(['Back', 'Clear', 'All', 'Bank']);
   await press('Bank');
   await type('Search', 'example.G');
-  expect(rows()).toEqual(['Back', 'Clear', 'org.example.gone']);
+  expect(rows()).toEqual(['Back', 'Clear', 'All', 'org.example.gone']);
   await press('org.example.gone');
   await type('Search', 'nowhere');
-  expect(rows()).toEqual(['Back', 'Clear']);
+  expect(rows()).toEqual(['Back', 'Clear', 'All']);
   expect(texts()).toContain('Nothing found');
   await press('Clear');
   expect(rows()).toEqual(['Back', 'All', 'Mail', 'org.example.gone', 'Bank']);
@@ -276,6 +276,14 @@ test('a search shows the apps that match and keeps what is picked', async () => 
   await type('Search', 'gone');
   await settle(() => goBack.at(-1)!());
   expect(mockAgent.calls).toEqual([['SetApps', { apps: ['org.example.mail', 'org.example.bank'] }]]);
+
+  // The last one unticked in a search turns on All, in sight.
+  await press('Apps');
+  await press('Bank');
+  await type('Search', 'mail');
+  expect(isChecked('All')).toBe(false);
+  await press('Mail');
+  expect(isChecked('All')).toBe(true);
 });
 
 test('each app has its own icon, also after a search', async () => {

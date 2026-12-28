@@ -14,11 +14,9 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { ICON_SIDE } from './appIcon';
 import type { Eye } from './model';
 import { clean } from './words';
-
-/** The side of a row’s picture. */
-export const PICTURE = 40;
 
 const LIGHT = {
   back: '#fbfcfe',
@@ -187,21 +185,13 @@ export function Card({ children }: { children: ReactNode }) {
   );
 }
 
-type SliceProps = { first: boolean; last: boolean; /** From what is over it. */ apart: boolean; children: ReactNode };
+type SliceProps = { first: boolean; last: boolean; children: ReactNode };
 
 /** One row of a card in a list. */
-export function Slice({ first, last, apart, children }: SliceProps) {
+export function Slice({ first, last, children }: SliceProps) {
   const colors = useColors();
   return (
-    <View
-      style={[
-        styles.slice,
-        { backgroundColor: colors.card },
-        first && styles.sliceFirst,
-        last && styles.sliceLast,
-        apart && styles.apart,
-      ]}
-    >
+    <View style={[styles.slice, first && styles.sliceFirst, last && styles.sliceLast, { backgroundColor: colors.card }]}>
       {!first && <View style={[styles.line, { backgroundColor: colors.line }]} />}
       {children}
     </View>
@@ -210,8 +200,8 @@ export function Slice({ first, last, apart, children }: SliceProps) {
 
 type RowProps = {
   label: string;
-  /** The address of a picture in front of the label, which has its place even if there is none. */
-  picture?: string;
+  /** The address of an app’s icon, which has its place even if there is none. */
+  icon?: string;
   color?: Color;
   /** A line under the label, with a dot of its colour. */
   under?: { dot: Color; says: string };
@@ -226,7 +216,7 @@ type RowProps = {
 };
 
 export function Row(props: RowProps) {
-  const { label, picture, color = 'text', under, value, off = false, onPress, role, checked, children } = props;
+  const { label, icon, color = 'text', under, value, off = false, onPress, role, checked, children } = props;
   const colors = useColors();
   return (
     <Pressable
@@ -238,7 +228,7 @@ export function Row(props: RowProps) {
       android_ripple={{ color: colors.line }}
       style={styles.row}
     >
-      {picture !== undefined && <Image source={{ uri: picture }} style={styles.picture} />}
+      {icon !== undefined && <Image source={{ uri: icon }} style={styles.appIcon} />}
       <View style={styles.words}>
         <View style={styles.label}>
           <Says color={off ? 'off' : color}>{label}</Says>
@@ -261,7 +251,7 @@ export function Row(props: RowProps) {
 
 type ChoiceProps = {
   label: string;
-  picture?: string;
+  icon?: string;
   picked: boolean;
   /** Why it does nothing. */
   under?: string;
@@ -272,12 +262,12 @@ type ChoiceProps = {
 };
 
 /** One of several to pick from. */
-export function Choice({ label, picture, under, picked, place, off, onPress }: ChoiceProps) {
+export function Choice({ label, icon, under, picked, place, off, onPress }: ChoiceProps) {
   const color = useColors()[off ? 'off' : picked ? 'blue' : 'dim'];
   return (
     <Row
       label={label}
-      picture={picture}
+      icon={icon}
       under={under === undefined ? undefined : { dot: 'off', says: under }}
       off={off}
       role={place === undefined ? 'radio' : 'checkbox'}
@@ -463,8 +453,7 @@ const styles = StyleSheet.create({
   heading: { paddingHorizontal: 6, marginBottom: -8 },
   card: { borderRadius: 20, overflow: 'hidden' },
   slice: { overflow: 'hidden' },
-  apart: { marginTop: 16 },
-  sliceFirst: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  sliceFirst: { marginTop: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   sliceLast: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   line: { height: StyleSheet.hairlineWidth },
   row: {
@@ -475,7 +464,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 12,
   },
-  picture: { width: PICTURE, height: PICTURE },
+  appIcon: { width: ICON_SIDE, height: ICON_SIDE },
   // In large text a value goes under its label.
   words: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
   label: { flexGrow: 1, maxWidth: '100%' },

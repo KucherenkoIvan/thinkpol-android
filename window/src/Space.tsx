@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { FlatList } from 'react-native';
-import { Alert, Linking, PixelRatio, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { iconOf } from './appIcon';
 import type * as api from './gen/localapi_pb';
 import type { Action, Controls, EntryNode, Look } from './model';
 import { choiceText, tapped } from './model';
 import type { InstalledApp } from './NativePhone';
 import Phone from './NativePhone';
-import { Button, Card, Choice, Field, IconButton, Page, PICTURE, Row, Says, Segments, Slice, Switch, SwitchRow, Tile, Title } from './parts';
+import { Button, Card, Choice, Field, IconButton, Page, Row, Says, Segments, Slice, Switch, SwitchRow, Tile, Title } from './parts';
+import { clean } from './words';
 
 /** The split tunnels by the agent's names, and as the app calls them. */
 const SPLIT_TUNNELS = [
@@ -253,10 +255,6 @@ function Addresses({ rules, lines, back, act }: SubPageProps & { rules: api.Addr
 /** Its push goes around every VPN. */
 const GOOGLE_PUSH = 'com.google.android.gms';
 
-/** Icons.kt has each app’s picture there. */
-const ICONS = 'content://org.thinkpol.android.icons/';
-const ICON_SIZE = `?size=${PixelRatio.getPixelSizeForLayoutSize(PICTURE)}`;
-
 type AppsProps = SubPageProps & { apps: string[]; ofSpace: boolean; act: Act };
 
 function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
@@ -284,7 +282,7 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
   const names = new Map(installed?.map(({ app, name }) => [app, name]));
   const others = (installed ?? []).filter(({ app, name }) => name && app !== GOOGLE_PUSH && !apps.includes(app));
   const wanted = typed.trim().toLowerCase();
-  const matches = ({ app, name }: InstalledApp) => `${name}\n${app}`.toLowerCase().includes(wanted);
+  const matches = ({ app, name }: InstalledApp) => `${clean(name)}\n${app}`.toLowerCase().includes(wanted);
   // The picked ones of before are first, so no row moves under a finger.
   const rows = [apps.map(app => ({ app, name: names.get(app) ?? '' })), others]
     .map(some => some.filter(matches))
@@ -305,11 +303,11 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
         ref: list,
         data: rows,
         keyExtractor: ({ app }) => app,
-        renderItem: ({ index, item: { app, name, first, last } }) => (
-          <Slice first={first} last={last} apart={first && (index > 0 || !wanted)}>
+        renderItem: ({ item: { app, name, first, last } }) => (
+          <Slice first={first} last={last}>
             <Choice
               label={name || app}
-              picture={ICONS + app + ICON_SIZE}
+              icon={iconOf(app)}
               under={stays(app)}
               picked={picked.includes(app)}
               place={0}
@@ -319,24 +317,28 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
         ),
       }}
     >
-      {!wanted && (
+      <View>
+        {/* Also during a search: the last app unticked turns it on. */}
         <Card>
           <Choice label="All" picked={picked.length === 0} onPress={() => setPicked([])} />
         </Card>
-      )}
-      {!wanted && ofSpace && isSame && apps.length > 0 && <Title>Picked by the space</Title>}
-      {wanted && installed && rows.length === 0 && (
         <View accessibilityLiveRegion="polite">
-          <Says center color="dim">
-            Nothing found
-          </Says>
+          {wanted && installed && rows.length === 0 && (
+            <View style={styles.nothing}>
+              <Says center color="dim">
+                Nothing found
+              </Says>
+            </View>
+          )}
         </View>
-      )}
+      </View>
+      {!wanted && ofSpace && isSame && apps.length > 0 && <Title>Picked by the space</Title>}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  nothing: { paddingTop: 24 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
   texts: { flex: 1 },
   rule: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingLeft: 16, paddingVertical: 8 },
