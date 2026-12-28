@@ -5511,9 +5511,9 @@ export declare type Neighbor = Message<"thinkpol.localapi.v1.Neighbor"> & {
   nodeId: string;
 
   /**
-   * @generated from field: bool up = 2;
+   * @generated from field: thinkpol.localapi.v1.NeighborState state = 14;
    */
-  up: boolean;
+  state: NeighborState;
 
   /**
    * @generated from field: google.protobuf.Duration up_for = 3;
@@ -5539,7 +5539,7 @@ export declare type Neighbor = Message<"thinkpol.localapi.v1.Neighbor"> & {
 
   /**
    * When it came up (up_for before the status was taken), on the node's
-   * clock; unset while down. Compare it with other instants rather than
+   * clock; unset unless up. Compare it with other instants rather than
    * subtracting up_for from a later clock reading.
    *
    * @generated from field: google.protobuf.Timestamp up_since = 7;
@@ -5555,14 +5555,7 @@ export declare type Neighbor = Message<"thinkpol.localapi.v1.Neighbor"> & {
   redials: bigint;
 
   /**
-   * Not up, and nothing is wrong: neither end has anything to say.
-   *
-   * @generated from field: bool suspended = 11;
-   */
-  suspended: boolean;
-
-  /**
-   * Unset while up or suspended.
+   * Unset unless down.
    *
    * @generated from field: google.protobuf.Timestamp down_since = 12;
    */
@@ -5589,9 +5582,9 @@ export declare type NeighborJson = {
   nodeId?: string;
 
   /**
-   * @generated from field: bool up = 2;
+   * @generated from field: thinkpol.localapi.v1.NeighborState state = 14;
    */
-  up?: boolean;
+  state?: NeighborStateJson;
 
   /**
    * @generated from field: google.protobuf.Duration up_for = 3;
@@ -5617,7 +5610,7 @@ export declare type NeighborJson = {
 
   /**
    * When it came up (up_for before the status was taken), on the node's
-   * clock; unset while down. Compare it with other instants rather than
+   * clock; unset unless up. Compare it with other instants rather than
    * subtracting up_for from a later clock reading.
    *
    * @generated from field: google.protobuf.Timestamp up_since = 7;
@@ -5633,14 +5626,7 @@ export declare type NeighborJson = {
   redials?: string;
 
   /**
-   * Not up, and nothing is wrong: neither end has anything to say.
-   *
-   * @generated from field: bool suspended = 11;
-   */
-  suspended?: boolean;
-
-  /**
-   * Unset while up or suspended.
+   * Unset unless down.
    *
    * @generated from field: google.protobuf.Timestamp down_since = 12;
    */
@@ -6536,6 +6522,63 @@ export declare type HealthLevelJson = "HEALTH_LEVEL_UNSPECIFIED" | "HEALTH_LEVEL
  * Describes the enum thinkpol.localapi.v1.HealthLevel.
  */
 export declare const HealthLevelSchema: GenEnum<HealthLevel, HealthLevelJson>;
+
+/**
+ * How the links to a neighbor are, together.
+ *
+ * @generated from enum thinkpol.localapi.v1.NeighborState
+ */
+export enum NeighborState {
+  /**
+   * @generated from enum value: NEIGHBOR_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: NEIGHBOR_STATE_UP = 1;
+   */
+  UP = 1,
+
+  /**
+   * It is being dialed for the first time, or again after it was suspended.
+   *
+   * @generated from enum value: NEIGHBOR_STATE_CONNECTING = 2;
+   */
+  CONNECTING = 2,
+
+  /**
+   * The first packet for it will dial it.
+   *
+   * @generated from enum value: NEIGHBOR_STATE_NEVER_USED = 3;
+   */
+  NEVER_USED = 3,
+
+  /**
+   * It was up, and closed because neither end has anything to say; nothing is wrong.
+   *
+   * @generated from enum value: NEIGHBOR_STATE_SUSPENDED = 4;
+   */
+  SUSPENDED = 4,
+
+  /**
+   * It broke, or the latest dial failed.
+   *
+   * @generated from enum value: NEIGHBOR_STATE_DOWN = 5;
+   */
+  DOWN = 5,
+}
+
+/**
+ * How the links to a neighbor are, together.
+ *
+ * @generated from enum thinkpol.localapi.v1.NeighborState
+ */
+export declare type NeighborStateJson = "NEIGHBOR_STATE_UNSPECIFIED" | "NEIGHBOR_STATE_UP" | "NEIGHBOR_STATE_CONNECTING" | "NEIGHBOR_STATE_NEVER_USED" | "NEIGHBOR_STATE_SUSPENDED" | "NEIGHBOR_STATE_DOWN";
+
+/**
+ * Describes the enum thinkpol.localapi.v1.NeighborState.
+ */
+export declare const NeighborStateSchema: GenEnum<NeighborState, NeighborStateJson>;
 
 /**
  * A link's health, its transport's verdict.

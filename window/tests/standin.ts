@@ -5,7 +5,7 @@ type Neighbor = api.NeighborJson;
 
 const neighbor = (nodeId: string, transport: string, rtt: string): Neighbor => ({
   nodeId,
-  up: true,
+  state: 'NEIGHBOR_STATE_UP',
   rtt,
   links: [{ transport, active: true, up: true }],
 });
@@ -44,14 +44,29 @@ export const silent = (): api.StatusJson => ({
   ...connected(),
   health: down('no_link_up'),
   reach: { entryNodes: 2 },
-  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, up: false })) },
+  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, state: 'NEIGHBOR_STATE_DOWN' as const })) },
 });
 
 /** The screen has been off for a while: no link sends, and nothing is wrong. */
 export const resting = (): api.StatusJson => ({
   ...connected(),
-  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, up: false, suspended: true })) },
+  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, state: 'NEIGHBOR_STATE_SUSPENDED' as const })) },
 });
+
+/** An entry node with a link in each state but up. */
+export const links = (): api.StatusJson => {
+  const states: Record<string, api.NeighborStateJson> = {
+    'one that rests': 'NEIGHBOR_STATE_SUSPENDED',
+    'one being dialed': 'NEIGHBOR_STATE_CONNECTING',
+    'one never used': 'NEIGHBOR_STATE_NEVER_USED',
+    'one that failed': 'NEIGHBOR_STATE_DOWN',
+  };
+  return {
+    ...connected(),
+    entryNodes: Object.keys(states).map(name => entryNode(name, name, false)),
+    dataPlane: { neighbors: Object.entries(states).map(([nodeId, state]) => ({ nodeId, state })) },
+  };
+};
 
 type Scene = { status: api.StatusJson; join?: api.JoinProgressJson };
 const joining = (state: api.JoinStateJson, problem = 'joining'): Scene => ({
@@ -66,6 +81,7 @@ export const SCENES: Record<string, Scene> = {
   connecting: { status: { ...connected(), connection: 'CONNECTION_STATE_STARTING' } },
   'no server answers': { status: silent() },
   'at rest': { status: resting() },
+  links: { status: links() },
   lan: { status: { ...connected(), mode: 'MODE_LAN', exit: '' } },
   'no space': { status: noSpace('no_space') },
   reaching: { ...joining('JOIN_STATE_CONNECTING'), join: { state: 'JOIN_STATE_CONNECTING' } },
