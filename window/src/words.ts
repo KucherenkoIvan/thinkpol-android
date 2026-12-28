@@ -2,7 +2,7 @@
 export type Failure = { code: string; details: string[] };
 
 const WORDS: Record<string, string> = {
-  already_in_space: 'Already in a space',
+  already_in_space: 'Already in this space',
   apply_failed: 'Settings not applied',
   bad_address_rule: 'Not an address or a site',
   bad_link: 'Not a whole join link',
@@ -22,12 +22,14 @@ const WORDS: Record<string, string> = {
   nothing_asked: 'Turn one of the two on',
   route_table_not_enforced: 'Traffic may go around the tunnel',
   rule_chain_unavailable: 'A rule’s exit is missing',
+  space_unreadable: 'The space can’t be read',
   space_names_not_resolved: 'Names in the space may not resolve',
   split_tunnel_incomplete: 'Split tunnel not in place',
   split_tunnel_not_enforced: 'Split tunnel not in place',
   split_tunnel_unavailable: 'The space can’t do this split tunnel',
   start_failed: 'Can’t connect',
   unknown_exit: 'Exit no longer offered',
+  unknown_space: 'No longer in this space',
   vpn_not_allowed: 'VPN not allowed',
 };
 

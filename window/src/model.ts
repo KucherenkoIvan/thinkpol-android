@@ -1,6 +1,6 @@
 import type * as api from './gen/localapi_pb';
 import type { Failure } from './words';
-import { failureText, problemText } from './words';
+import { clean, failureText, problemText } from './words';
 
 /** A tunnel just up, or transports just picked, have this long until a missing answer counts. */
 const FIRST_ANSWER = 10_000;
@@ -29,6 +29,8 @@ export type Look = {
   failure?: string;
   /** The problems. */
   lines: string[];
+  /** Those this phone is in. */
+  spaces: Space[];
   page:
     | { kind: 'nothing' }
     | { kind: 'join'; hasLink: boolean }
@@ -36,8 +38,17 @@ export type Look = {
     | { kind: 'space'; controls: Controls };
 };
 
+export type Space = {
+  id: string;
+  /** Unlike every other’s. */
+  name: string;
+  /** Empty where its files don’t read: it can only be left. */
+  mode: string;
+  active: boolean;
+};
+
 export type Controls = {
-  space: string;
+  space: { id: string; name: string };
   /** Meant to be up, whether or not it is. */
   on: boolean;
   lan: boolean;
@@ -78,6 +89,9 @@ export function tapped({ order = [] }: api.TransportChoiceJson, transport: strin
 
 type Pending = { action: Action; answered: boolean };
 
+/** What the agent shows, being away for a moment to go on in another space or in none. */
+type Move = { title: string; says: string; isOver: (status: api.StatusJson) => boolean };
+
 /** What the window knows, from what the agent answers and what was tapped. */
 export class Model {
   private status?: api.StatusJson;
@@ -94,19 +108,22 @@ export class Model {
   /** A link that was opened and waits for the form. */
   private link?: string;
   private join?: api.JoinProgressJson;
-  /** Until the agent says that it is in none: it may still say the space it has just left. */
-  private hasLeft = false;
+  /** Until the agent says it is there: it may still say the space it goes from. */
+  private move?: Move;
 
   constructor(now: number) {
     this.silentSince = now;
   }
 
   heard(status: api.StatusJson, now: number) {
-    if (this.hasLeft && inSpace(status)) return;
-    this.hasLeft = false;
-    this.pending = this.pending.filter(({ answered }) => !answered);
-    this.picks = this.picks.filter(({ since }) => !lasted(since, now, FIRST_ANSWER));
-    const wasUp = !this.status || isRunning(this.status);
+    if (this.move && !this.move.isOver(status) && !lasted(this.silentSince, now, START)) return;
+    this.move = undefined;
+    // What was tapped, or refused, was the other space's.
+    const moved = this.status !== undefined && this.status.spaceId !== status.spaceId;
+    if (moved) this.failure = undefined;
+    this.pending = this.pending.filter(({ answered }) => !answered && !moved);
+    this.picks = this.picks.filter(({ since }) => !lasted(since, now, FIRST_ANSWER) && !moved);
+    const wasUp = !this.status || (isRunning(this.status) && !moved);
     if (!isRunning(status)) this.upSince = undefined;
     else if (!wasUp) this.upSince = now;
     this.firstAnswerDue =
@@ -114,18 +131,31 @@ export class Model {
     this.silentSince = now;
     this.isAway = false;
     this.status = status;
-    if (inSpace(status)) {
-      this.join = undefined;
-      this.refuseLink();
-    }
+    if (inSpace(status)) this.join = undefined;
   }
 
-  /** The agent is away for a moment then, which is a start as any other. */
-  left(now: number) {
-    this.hasLeft = true;
-    this.status = this.failure = undefined;
-    this.pending = [];
+  private moves(move: Move, now: number) {
+    this.move = move;
+    this.failure = undefined;
     this.silentSince = now;
+  }
+
+  /** Nothing else changes for a space that isn’t the active one. */
+  left(id: string, now: number) {
+    if (this.status?.spaceId !== id) return;
+    this.moves({ title: 'thinkpol', says: 'Starting…', isOver: status => status.spaceId !== id }, now);
+  }
+
+  switches({ id, name }: Space, now: number) {
+    this.link = undefined;
+    this.moves({ title: name, says: 'Switching…', isOver: status => status.spaceId === id }, now);
+  }
+
+  /** It goes on where it was, unless it is there already. */
+  switchRefused({ id }: Space, failure: Failure) {
+    if (this.status?.spaceId === id) return;
+    this.move = undefined;
+    this.failed(failure);
   }
 
   away() {
@@ -157,13 +187,14 @@ export class Model {
   }
 
   failed(failure: Failure) {
+    // The agent ends for it, and what else it was asked with it.
+    if (this.move) return;
     this.failure = failureText(failure);
   }
 
   linkOpened(link: string) {
     this.failure = undefined;
     this.link = link;
-    if (this.status && inSpace(this.status)) this.refuseLink();
   }
 
   turned() {
@@ -175,20 +206,18 @@ export class Model {
     this.failure = undefined;
   }
 
-  private refuseLink() {
-    if (this.link !== undefined) this.failed({ code: 'already_in_space', details: [] });
-    this.link = undefined;
-  }
-
   /** The form's request with the opened link, which the form doesn't show. */
   joinRequest(form: api.JoinRequestJson): api.JoinRequestJson {
     return { ...form, link: this.link ?? form.link };
   }
 
-  /** The agent took the link. */
-  joining(progress: api.JoinProgressJson) {
+  /** The agent took the link, and leaves the space it was in. */
+  joining(progress: api.JoinProgressJson, now: number) {
     this.link = this.failure = undefined;
     this.join = progress;
+    if (!this.status || !inSpace(this.status)) return;
+    const { spaceId } = this.status;
+    this.moves({ title: 'Reaching the server…', says: '', isOver: status => status.spaceId !== spaceId }, now);
   }
 
   /** Nothing: it was stopped. */
@@ -204,23 +233,27 @@ export class Model {
 
   /** Whether there is a joining to follow. */
   joins(): boolean {
-    if (!this.status || this.isAway) return false;
+    if (!this.status || this.isAway || this.move) return false;
     return goes(this.join) || (!this.join && hasProblem(this.status, 'joining'));
   }
 
   look(now: number): Look {
     const silentFor = now - this.silentSince;
+    if (this.move && silentFor < START) return this.nothing('busy', this.move.says, this.move.title);
     const joined = this.join?.state === 'JOIN_STATE_APPROVED' || this.join?.state === 'JOIN_STATE_JOINED';
     if (!this.status || silentFor >= (joined ? START : UNNOTICED)) {
       const starting = silentFor < START;
       return this.nothing(starting ? 'busy' : 'shut', starting ? 'Starting…' : 'Not running');
     }
     if (!isMember(this.status)) return this.nothing('shut', 'Unknown state');
-    return inSpace(this.status) ? this.inside(this.status) : this.outside(this.status);
+    if (!inSpace(this.status)) return this.outside(this.status);
+    // Nothing happens to the space until Join.
+    if (this.link !== undefined) return { ...this.nothing('shut', ''), page: { kind: 'join', hasLink: true } };
+    return this.inside(this.status);
   }
 
-  private nothing(eye: Eye, says: string): Look {
-    return { eye, title: 'thinkpol', says, failure: this.failure, lines: [], page: { kind: 'nothing' } };
+  private nothing(eye: Eye, says: string, title = 'thinkpol'): Look {
+    return { eye, title, says, failure: this.failure, lines: [], spaces: [], page: { kind: 'nothing' } };
   }
 
   private outside(status: api.StatusJson): Look {
@@ -236,6 +269,7 @@ export class Model {
       says: hasLink ? '' : says,
       failure: this.failure,
       lines: [],
+      spaces: spacesOf(status),
       page: form ? { kind: 'join', hasLink } : { kind: 'joining', joinCode, until },
     };
   }
@@ -247,10 +281,11 @@ export class Model {
     const showsLinks = isRunning(status) && (eye === 'open' || eye === 'alarm');
     return {
       eye,
-      title: status.spaceName || 'thinkpol',
+      title: activeName(status) || 'thinkpol',
       says,
       failure: this.failure === says ? undefined : this.failure,
       lines: [...new Set(lines)],
+      spaces: spacesOf(status),
       page: { kind: 'space', controls: this.controls(status, lan, showsLinks) },
     };
   }
@@ -285,7 +320,7 @@ export class Model {
 
   private controls(status: api.StatusJson, lan: boolean, showsLinks: boolean): Controls {
     const controls: Controls = {
-      space: status.spaceName || 'the space',
+      space: { id: status.spaceId ?? '', name: activeName(status) || 'the space' },
       on: status.connection !== 'CONNECTION_STATE_STOPPED',
       lan,
       exits: (status.exits ?? []).map(exit => exit.name ?? ''),
@@ -330,6 +365,26 @@ const JOIN_LOOKS: Record<api.JoinStateJson, JoinLook> = {
   JOIN_STATE_DECLINED: { ...IN_NO_SPACE, says: 'Declined' },
   JOIN_STATE_ENDED: { ...IN_NO_SPACE, says: 'The join link has ended' },
 };
+
+/** By names that tell them apart: a space’s id is beside a name that isn’t its alone. */
+function spacesOf({ spaces = [] }: api.StatusJson): Space[] {
+  const names = spaces.map(({ name = '' }) => clean(name).trim());
+  return spaces.map(({ id = '', mode, active = false, unreadable }, i) => {
+    const name = names[i]!;
+    const isAlone = name !== '' && names.indexOf(name) === names.lastIndexOf(name);
+    return {
+      id,
+      name: isAlone ? name : `${name || 'No name'} (${id.slice(0, 8)})`,
+      mode: unreadable ? '' : mode === 'MODE_LAN' ? 'LAN' : 'Tunnel',
+      active,
+    };
+  });
+}
+
+function activeName(status: api.StatusJson): string {
+  const spaces = spacesOf(status);
+  return (spaces.length > 1 && spaces.find(({ active }) => active)?.name) || status.spaceName || '';
+}
 
 function devices(status: api.StatusJson): Controls['devices'] {
   const { neighbors = [], peers = [] } = status.dataPlane ?? {};

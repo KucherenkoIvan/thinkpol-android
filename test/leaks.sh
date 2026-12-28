@@ -2,7 +2,8 @@
 # emulator, as root (`make test-device`). The app is in a space, connected, in mode tunnel.
 # Its window's process is killed first: with a window bound, less dies.
 # A new socket every half a millisecond or so sends to port 9 of an address, and tcpdump counts
-# what goes out of any interface but the TUN. Arguments: which checks, all without any.
+# what goes out of any interface but the TUN. Arguments: which checks; without any,
+# all but `space`, for which the phone has to be in two.
 cd /data/local/tmp || exit 1
 P=org.thinkpol.android; API=/data/data/$P/agent/api/api.sock; TO=192.0.2.9; EVERY=500; FAILED=0
 
@@ -49,6 +50,10 @@ for check in ${*:-nothing core holder direct vpn site mode update off both}; do
     TO=192.0.2.9 ;;
   mode) TO=100.64.0.1; leak 8 "mode lan and back, to a node" - "./thinkpol mode -socket $API lan >/dev/null; sleep 1; ./thinkpol mode -socket $API tunnel >/dev/null"
     TO=192.0.2.9 ;;
+  # There and back. Android puts one space's VPN in place of the other's.
+  space) for id in $(./thinkpol spaces -socket $API | sed '/active$/d' | grep -oE '[0-9a-f]{32}' | head -1) $(./thinkpol spaces -socket $API | grep 'active$' | grep -oE '[0-9a-f]{32}'); do
+      leak 9 "a switch to the space $id" - "./thinkpol space -socket $API $id >/dev/null"
+    done ;;
   update) cp "$(pm path $P | cut -d: -f2)" app.apk
     leak 15 "the app updated" - "pm install -r /data/local/tmp/app.apk >/dev/null"
     rm app.apk ;;

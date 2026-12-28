@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import type * as api from './gen/localapi_pb';
@@ -11,9 +12,10 @@ type JoinProps = {
   onJoin: (form: api.JoinRequestJson) => void;
   /** Lets go of the opened link. */
   onCancel: () => void;
+  children?: ReactNode;
 };
 
-export function Join({ hasLink, lines, onJoin, onCancel }: JoinProps) {
+export function Join({ hasLink, lines, onJoin, onCancel, children }: JoinProps) {
   const [link, setLink] = useState('');
   const [name, setName] = useState(() => machineName((Platform.constants as { Model?: string }).Model ?? ''));
   const [lan, setLan] = useState(true);
@@ -33,6 +35,7 @@ export function Join({ hasLink, lines, onJoin, onCancel }: JoinProps) {
         <SwitchRow label="Reach other machines" on={lan} onChange={setLan} />
         <SwitchRow label="Internet through the space" on={tunnel} onChange={setTunnel} />
       </Card>
+      {children}
     </Page>
   );
 }
@@ -44,9 +47,10 @@ type JoiningProps = {
   until?: string;
   lines: string[];
   onStop: () => void;
+  children?: ReactNode;
 };
 
-export function Joining({ eye, title, joinCode, until, lines, onStop }: JoiningProps) {
+export function Joining({ eye, title, joinCode, until, lines, onStop, children }: JoiningProps) {
   return (
     <Page title={title} lines={lines} foot={<Button plain label="Stop joining" onPress={onStop} />}>
       <View style={styles.tile}>
@@ -61,6 +65,7 @@ export function Joining({ eye, title, joinCode, until, lines, onStop }: JoiningP
         <Row label="Compare with" value="whoever sent the link" />
         {until && <Row label="Until" value={dateText(new Date(until))} />}
       </Card>
+      {children}
     </Page>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StatusBar, useColorScheme } from 'react-native';
 import { Join, Joining } from './Join';
-import { Page } from './parts';
+import { Page, Title } from './parts';
 import { Head, Space } from './Space';
+import { Spaces } from './Spaces';
 import { Store } from './store';
 
 export function App() {
@@ -21,6 +22,15 @@ export function App() {
 function Shown({ store, look }: { store: Store; look: Store['look'] }) {
   const { page, failure } = look;
   const refusal = failure ? [failure] : [];
+  const spaces = (
+    <Spaces spaces={look.spaces} onPick={space => store.switchTo(space)} onLeave={id => store.leave(id)} />
+  );
+  const instead = look.spaces.length > 0 && (
+    <>
+      <Title>Spaces</Title>
+      {spaces}
+    </>
+  );
   switch (page.kind) {
     case 'nothing':
       return <Page head={<Head look={look} />} lines={refusal} />;
@@ -31,7 +41,9 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
           lines={look.says ? [look.says, ...refusal] : refusal}
           onJoin={form => store.join(form)}
           onCancel={() => store.turned()}
-        />
+        >
+          {instead}
+        </Join>
       );
     case 'joining':
       return (
@@ -42,16 +54,21 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
           until={page.until}
           lines={refusal}
           onStop={() => store.giveUpJoining()}
-        />
+        >
+          {instead}
+        </Joining>
       );
     case 'space':
       return (
         <Space
+          // What is open or half done there is that space’s.
+          key={page.controls.space.id}
           look={look}
+          spaces={spaces}
           controls={page.controls}
           act={action => store.act(action)}
           onTurn={() => store.turned()}
-          onLeave={() => store.leave()}
+          onLeave={id => store.leave(id)}
         />
       );
   }

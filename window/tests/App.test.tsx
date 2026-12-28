@@ -327,7 +327,7 @@ test.each(['connected', 'removed'])('the member leaves the space, %s, and joins 
   expect(texts()).toContain('home');
 
   await answer('Leave');
-  expect(methods()).toEqual(['Leave', 'Leave']);
+  expect(mockAgent.calls).toEqual([1, 2].map(() => ['Leave', { spaceId: 'aaaaaaaa11' }]));
   expect(texts()).toContain('Starting…');
   await pass(15_000);
   expect(texts()).toContain('Starting…');
@@ -336,6 +336,92 @@ test.each(['connected', 'removed'])('the member leaves the space, %s, and joins 
   await settle(() => mockAgent.play('no space'), 1_100);
   expect(texts()).toContain('Join a space');
   expect(field('Join link')).toBeDefined();
+});
+
+const AWAY = 8_200;
+
+test('the name opens the spaces, and a tap switches there and back', async () => {
+  await show('connected');
+  await press('home');
+  expect(['home', 'office'].map(isChecked)).toEqual([true, false]);
+  expect(texts()).toEqual(['Spaces', 'home', 'Tunnel', '✓', 'office', 'LAN']);
+  await press('home');
+  expect(mockAgent.calls).toEqual([]);
+
+  await press('office');
+  expect(mockAgent.calls).toEqual([['ActivateSpace', { spaceId: 'bbbbbbbb22' }]]);
+  expect(texts()).toEqual(['office', 'Switching…']);
+  await pass(6_500);
+  expect(texts()).toEqual(['office', 'Switching…']);
+  await pass(AWAY - 6_500);
+  expect(texts()).toEqual(expect.arrayContaining(['office', 'LAN', 'Leave office…']));
+
+  await press('office');
+  mockAgent.refusal = { code: 'space_unreadable' };
+  await press('home');
+  expect(texts()).toContain('The space can’t be read');
+  await press('home');
+  await pass(AWAY);
+  expect(texts()).toContain('Leave home…');
+});
+
+test('with one space the name opens nothing', async () => {
+  await show('connected');
+  await settle(() => {
+    mockAgent.status.spaces!.pop();
+    mockAgent.tell();
+  });
+  expect(pressables().map(says)).not.toContain('home');
+});
+
+test('what is half done in one space isn’t done in another', async () => {
+  await show('connected');
+  await press('Apps');
+  await press('Mail');
+  await settle(() => {
+    Object.assign(mockAgent.status, { spaceId: 'bbbbbbbb22', spaceName: 'office' });
+    mockAgent.tell();
+  });
+  expect(texts()).toContain('This phone');
+  expect(mockAgent.calls).toEqual([]);
+});
+
+test('a link opened in a space is joined, and a tap on a space gives the joining up', async () => {
+  await show('connected');
+  await settle(() => openLink({ url: 'thinkpol://join/third' }));
+  expect(texts()).toContain('Join a space');
+  expect(texts()).not.toContain('Spaces');
+  expect(mockAgent.calls).toEqual([]);
+  await press('Cancel');
+  expect(texts()).toContain('This phone');
+
+  await settle(() => openLink({ url: 'thinkpol://join/third' }));
+  mockAgent.refusal = { code: 'already_in_space' };
+  await press('Join');
+  expect(texts()).toContain('Already in this space');
+  await press('Join');
+  expect(texts()).toContain('Reaching the server…');
+  await pass(AWAY);
+  expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702', 'Spaces', 'home', 'office']));
+
+  await press('home');
+  expect(mockAgent.calls.at(-1)).toEqual(['ActivateSpace', { spaceId: 'aaaaaaaa11' }]);
+  await pass(AWAY);
+  expect(texts()).toContain('Leave home…');
+});
+
+test('a space that can’t be read is only left, and no other', async () => {
+  await show('declined');
+  mockAgent.status.spaces = [{ id: 'aaaaaaaa11', name: 'home', mode: 'MODE_TUNNEL' }, { id: 'cccccccc33', unreadable: true }];
+  await settle(() => mockAgent.tell());
+  const ask = jest.spyOn(Alert, 'alert').mockReturnValue();
+  expect(texts()).toEqual(expect.arrayContaining(['Declined', 'home', 'Can’t be read']));
+  await press('No name (cccccccc)');
+  expect(ask.mock.lastCall![0]).toBe('Leave No name (cccccccc)?');
+  await settle(() => ask.mock.lastCall![2]!.find(b => b.text === 'Leave')!.onPress?.());
+  expect(mockAgent.calls).toEqual([['Leave', { spaceId: 'cccccccc33' }]]);
+  expect(texts()).toContain('Declined');
+  expect(texts()).not.toContain('Can’t be read');
 });
 
 test('without an exit there is only LAN to pick', async () => {
