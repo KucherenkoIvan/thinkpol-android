@@ -4,7 +4,7 @@ export type Failure = { code: string; details: string[] };
 const WORDS: Record<string, string> = {
   already_in_space: 'Already in a space',
   apply_failed: 'Settings not applied',
-  bad_address_rule: 'Not an address',
+  bad_address_rule: 'Not an address or a site',
   bad_link: 'Not a whole join link',
   bad_name: 'Name: small letters, digits and dashes',
   dns_no_answer: 'Most names don’t resolve',

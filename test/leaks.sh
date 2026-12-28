@@ -26,7 +26,7 @@ died() { kill -9 $(for p in "$@"; do pidof $P:$p; done); }
 
 ip link | grep -q ' tun[0-9]' || { echo "the app isn't connected"; exit 1; }
 input keyevent HOME
-for check in ${*:-nothing core holder direct vpn mode update off both}; do
+for check in ${*:-nothing core holder direct vpn site mode update off both}; do
   window=$(pidof $P) && kill -9 $window
   case $check in
   nothing) leak 5 "nothing happens" 0 : ;;
@@ -37,6 +37,16 @@ for check in ${*:-nothing core holder direct vpn mode update off both}; do
   vpn) ./thinkpol address -socket $API 240.0.0.0/4 direct >/dev/null
     ./thinkpol disconnect -socket $API >/dev/null; ./thinkpol connect -socket $API >/dev/null; sleep 2
     leak 7 "a new VPN, for a range that goes direct no more" - "./thinkpol address -socket $API 240.0.0.0/4 remove >/dev/null" ;;
+  # A site that goes into the tunnel while the rest of the internet goes direct and doesn't.
+  # Its real address is direct then; what is sent to the address that stands for it isn't.
+  site) SITE=${SITE:-example.net}
+    ./thinkpol address -socket $API $SITE tunnel >/dev/null
+    for i in 1 2 3 4 5; do TO=$(ping -c1 -W1 $SITE 2>/dev/null | sed -n '1s/^PING [^ ]* (\([0-9.]*\)).*/\1/p'); [ "$TO" ] && break; sleep 1; done
+    case $TO in 24[0-7].*) ;; *) fail "$SITE is at '$TO', which isn't the phone's own" ;; esac
+    leak 7 "a site in the tunnel, and all addresses direct for a second" 0 "./thinkpol address -socket $API 0.0.0.0/0 direct >/dev/null; sleep 1; ./thinkpol address -socket $API 0.0.0.0/0 remove >/dev/null"
+    leak 7 "a site in the tunnel, the core killed" 0 'died core'
+    leak 7 "a site in the tunnel no more by a rule, its address kept" 0 "./thinkpol address -socket $API $SITE remove >/dev/null"
+    TO=192.0.2.9 ;;
   mode) TO=100.64.0.1; leak 8 "mode lan and back, to a node" - "./thinkpol mode -socket $API lan >/dev/null; sleep 1; ./thinkpol mode -socket $API tunnel >/dev/null"
     TO=192.0.2.9 ;;
   update) cp "$(pm path $P | cut -d: -f2)" app.apk
