@@ -12,7 +12,7 @@ The agent of [thinkpol-vpn](https://github.com/KucherenkoIvan/thinkpol-vpn) on a
 
 The window calls the agent's local API by method name, in protobuf's JSON (`window/src/NativeAgent.ts`), so nothing here knows what a call means. The core makes no VPN itself: it describes one and the holder has Android make it.
 
-While the core is away the holder keeps the VPN open, so traffic waits and doesn't go around; the core keeps a copy for a holder that dies. If both die at once, the VPN is gone until Android starts one of them again, which takes 1 to 11 seconds. Traffic also goes around it between the phone's start and the app's, for a moment while the app is updated, and for less than 0.1 s when a new VPN replaces the old. "Block connections without VPN" in Android's settings covers all of that, but for some 15 ms.
+While the core is away the holder keeps the VPN open, so traffic waits and doesn't go around; the core keeps a copy for a holder that dies. If both die at once, the VPN is gone until Android starts one of them again, which takes 1 to 11 seconds. Traffic also goes around it between the phone's start and the app's, for a moment while the app is updated, and for a fraction of a second when a new VPN replaces the old, as in a switch to another space. "Block connections without VPN" in Android's settings covers all of that, but for some 15 ms.
 
 The processes are apart against crashes, not against each other: all three run as one Android user.
 
