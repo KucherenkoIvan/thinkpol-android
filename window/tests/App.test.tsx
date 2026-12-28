@@ -142,7 +142,7 @@ test('every choice of the main screen reaches the agent and is shown', async () 
 
   await press('LAN');
   expect(lastCall()).toEqual(['SetMode', { mode: 'MODE_LAN' }]);
-  expect(['Exit', 'Through the tunnel', 'Addresses'].map(isOff)).toEqual([true, true, true]);
+  expect(['Exit', 'Through the tunnel', 'Addresses and sites'].map(isOff)).toEqual([true, true, true]);
   await press('Tunnel');
   expect(lastCall()).toEqual(['SetMode', { mode: 'MODE_TUNNEL' }]);
 
@@ -184,35 +184,39 @@ test('transports are picked in order; one for when the others fail is grey', asy
 test('addresses are added, changed and removed; a refused one is back in the field', async () => {
   await show('connected');
   const rules = () => mockAgent.calls.at(-1)![1].rules;
-  await press('Addresses');
+  await press('Addresses and sites');
   await press('Add');
   expect(mockAgent.calls).toEqual([]);
 
   mockAgent.refusal = { code: 'bad_address_rule' };
-  await type('Address', ' home ');
+  await type('Address or site', ' home ');
   await press('Add');
-  expect(texts()).toContain('Not an address');
-  expect(field('Address').props.value).toBe('home');
+  expect(texts()).toContain('Not an address or a site');
+  expect(field('Address or site').props.value).toBe('home');
   await settle(() => mockAgent.tell());
 
-  await type('Address', '198.51.100.7');
+  await type('Address or site', '198.51.100.7');
   await press('Add');
   expect(rules()).toEqual([
     { prefix: '203.0.113.0/24', action: 'ADDRESS_ACTION_DIRECT' },
     { prefix: '198.51.100.7', action: 'ADDRESS_ACTION_DIRECT' },
   ]);
-  expect(field('Address').props.value).toBe('');
+  expect(field('Address or site').props.value).toBe('');
+  await type('Address or site', 'example.net');
+  await press('Add');
+  expect(rules().at(-1)).toEqual({ name: 'example.net', action: 'ADDRESS_ACTION_DIRECT' });
+  await press('Remove example.net');
   await press('Remove 203.0.113.0/24');
   await press('Blocked');
   expect(rules()).toEqual([{ prefix: '198.51.100.7', action: 'ADDRESS_ACTION_BLOCK' }]);
 
   // Android's own back leaves the page.
   mockAgent.refusal = { code: 'bad_address_rule' };
-  await type('Address', 'home');
+  await type('Address or site', 'home');
   await press('Add');
   await settle(() => goBack.at(-1)!());
   expect(texts()).toContain('This phone');
-  expect(texts()).not.toContain('Not an address');
+  expect(texts()).not.toContain('Not an address or a site');
   expect(goBack).toEqual([]);
 });
 

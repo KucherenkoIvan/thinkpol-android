@@ -4528,7 +4528,7 @@ export declare type EntryNodeTransportJson = {
 export declare const EntryNodeTransportSchema: GenMessage<EntryNodeTransport, {jsonType: EntryNodeTransportJson}>;
 
 /**
- * AddressRule is a device's own `prefix, action`.
+ * AddressRule is a device's own, for a prefix or, on a phone, a site.
  *
  * @generated from message thinkpol.localapi.v1.AddressRule
  */
@@ -4544,10 +4544,17 @@ export declare type AddressRule = Message<"thinkpol.localapi.v1.AddressRule"> & 
    * @generated from field: thinkpol.localapi.v1.AddressAction action = 2;
    */
   action: AddressAction;
+
+  /**
+   * Instead of a prefix, a site by its name, with every name below it.
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
 };
 
 /**
- * AddressRule is a device's own `prefix, action`.
+ * AddressRule is a device's own, for a prefix or, on a phone, a site.
  *
  * @generated from message thinkpol.localapi.v1.AddressRule
  */
@@ -4563,6 +4570,13 @@ export declare type AddressRuleJson = {
    * @generated from field: thinkpol.localapi.v1.AddressAction action = 2;
    */
   action?: AddressActionJson;
+
+  /**
+   * Instead of a prefix, a site by its name, with every name below it.
+   *
+   * @generated from field: string name = 3;
+   */
+  name?: string;
 };
 
 /**
@@ -6540,8 +6554,10 @@ export declare const LocalService: GenService<{
   /**
    * SetAddressRules replaces the device's own rules for addresses, which go
    * ahead of the split tunnel's; the first that matches decides. Stored and in
-   * effect as SetSplitTunnel. INVALID_ARGUMENT "bad_address_rule" (not a
-   * prefix, an unspecified action, or more than 1024); FAILED_PRECONDITION
+   * effect as SetSplitTunnel. Rules for sites are put ahead of the others, a
+   * site's ahead of those it is below. INVALID_ARGUMENT "bad_address_rule"
+   * (neither a prefix nor a site, an unspecified action, or more than 1024);
+   * FAILED_PRECONDITION "names_unsupported" for a site on a computer,
    * "closed_off" on a node that runs closed off.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.SetAddressRules
@@ -6644,8 +6660,8 @@ export declare const LocalService: GenService<{
     output: typeof HandInMapResponseSchema;
   },
   /**
-   * WatchServers asks servers, through the tunnel, which map they run and
-   * who waits to join there, and sends each server's answer when it first
+   * WatchServers asks servers, through the tunnel, or this node itself, which map
+   * they run and who waits to join there, and sends each server's answer when it first
    * comes and whenever it changes, until the client goes away or the
    * service stops. A server that doesn't answer sends nothing. For the
    * admin app, on a device. FAILED_PRECONDITION "closed_off" on a node that runs closed off,

@@ -89,7 +89,7 @@ export function Space({ look, controls, act, onTurn, onLeave }: SpaceProps) {
       <Title>Split tunnel</Title>
       <Card>
         <Row label="Through the tunnel" value={splitTunnel} off={lan} onPress={() => turn('split tunnel')} />
-        <Row label="Addresses" value={String(rules.length || 'None')} off={lan} onPress={() => turn('addresses')} />
+        <Row label="Addresses and sites" value={String(rules.length || 'None')} off={lan} onPress={() => turn('addresses')} />
         <Row label="Apps" value={String(controls.apps.length || 'All')} onPress={() => turn('apps')} />
       </Card>
       {hasConnections && <Title>Connections</Title>}
@@ -215,24 +215,25 @@ function Addresses({ rules, lines, back, act }: SubPageProps & { rules: api.Addr
   const set = (changed: api.AddressRuleJson[]) =>
     act({ method: 'SetAddressRules', request: { rules: changed }, shows: c => (c.rules = changed) });
   const add = async () => {
-    const prefix = typed.trim();
-    if (!prefix) return;
+    const what = typed.trim();
+    if (!what) return;
     setTyped('');
-    const taken = await set([...rules, { prefix, action: 'ADDRESS_ACTION_DIRECT' }]);
-    if (!taken) setTyped(now => now || prefix);
+    const match = /^[\d.]+(\/\d+)?$|:/.test(what) ? { prefix: what } : { name: what };
+    const taken = await set([...rules, { ...match, action: 'ADDRESS_ACTION_DIRECT' }]);
+    if (!taken) setTyped(now => now || what);
   };
   return (
-    <Page title="Addresses" onBack={back} lines={lines}>
+    <Page title="Addresses and sites" onBack={back} lines={lines}>
       {rules.length > 0 && (
         <Card>
-          {rules.map(({ prefix = '', action }, i) => (
-            <View key={`${i} ${prefix}`} style={styles.rule}>
+          {rules.map(({ name, prefix = '', action }, i) => (
+            <View key={`${i} ${name || prefix}`} style={styles.rule}>
               <View style={styles.prefix}>
-                <Says>{prefix}</Says>
+                <Says>{name || prefix}</Says>
               </View>
               <IconButton
                 icon="remove"
-                label={`Remove ${prefix}`}
+                label={`Remove ${name || prefix}`}
                 onPress={() => set(rules.filter((_, at) => at !== i))}
               />
               <Segments
@@ -244,7 +245,13 @@ function Addresses({ rules, lines, back, act }: SubPageProps & { rules: api.Addr
           ))}
         </Card>
       )}
-      <Field label="Address" value={typed} placeholder="198.51.100.0/24" onChange={setTyped} onSubmit={add} />
+      <Field
+        label="Address or site"
+        value={typed}
+        placeholder="example.net or 198.51.100.0/24"
+        onChange={setTyped}
+        onSubmit={add}
+      />
       <View style={styles.add}>
         <Button label="Add" onPress={add} />
       </View>
