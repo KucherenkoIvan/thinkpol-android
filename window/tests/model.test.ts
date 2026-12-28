@@ -74,6 +74,11 @@ test('a split tunnel the space can’t do is never open', () => {
     lines: ['DNS may go around the tunnel'],
   });
   expect(look({ ...status, mode: 'MODE_LAN' }).eye).toBe('open');
+  // The choice was refused and kept: one line says it.
+  const model = new Model(at(0));
+  model.heard(status, at(0));
+  model.failed(refusal('split_tunnel_unavailable'));
+  expect(model.look(at(0)).failure).toBeUndefined();
 });
 
 test.each(['route_table_not_enforced', 'exit_node_no_handshake', 'something_new'])(

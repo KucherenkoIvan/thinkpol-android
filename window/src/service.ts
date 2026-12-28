@@ -1,4 +1,4 @@
-import { AppState, Linking } from 'react-native';
+import { AppState, Linking, PermissionsAndroid } from 'react-native';
 import { call, watch } from './agent';
 import type { Failure } from './agent';
 import type * as api from './gen/localapi_pb';
@@ -16,7 +16,6 @@ export class Service {
   private stopJoin?: () => void;
   private retry?: ReturnType<typeof setTimeout>;
   look: Look = this.model.look(Date.now());
-  alwaysOn?: boolean;
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -56,10 +55,6 @@ export class Service {
         this.retry = setTimeout(() => this.follow(), RETRY_AFTER);
       },
     );
-    Phone?.alwaysOn().then(
-      on => this.change(() => (this.alwaysOn = on)),
-      () => {},
-    );
   }
 
   private rest() {
@@ -92,8 +87,9 @@ export class Service {
     this.change(() => this.model.linkOpened(url));
   }
 
-  linkDropped() {
-    this.change(() => this.model.linkDropped());
+  /** Another page: the opened link and the last refusal had their turn. */
+  turned() {
+    this.change(() => this.model.turned());
   }
 
   /** Whether it was taken. */
@@ -132,6 +128,8 @@ export class Service {
 }
 
 async function allowVpn() {
-  const allowed = (await Phone?.askForVpn().catch(() => false)) ?? true;
+  const allowed = await Phone.askForVpn().catch(() => false);
   if (!allowed) throw { code: 'vpn_not_allowed', details: [] } satisfies Failure;
+  // The holder's notification shows only if Android may show any. Nothing waits for the answer.
+  PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => {});
 }

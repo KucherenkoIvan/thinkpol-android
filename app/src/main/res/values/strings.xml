@@ -3,5 +3,4 @@
     <string name="app_name">thinkpol</string>
     <string name="channel">VPN</string>
     <string name="running">The VPN is on</string>
-    <style name="Window" parent="Theme.AppCompat.DayNight.NoActionBar" />
 </resources>

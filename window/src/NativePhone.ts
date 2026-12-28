@@ -5,8 +5,6 @@ import { TurboModuleRegistry } from 'react-native';
 export interface Spec extends TurboModule {
   /** Asks the member whether the app may be the VPN, unless it may already. */
   askForVpn(): Promise<boolean>;
-  /** Whether the app is Android's Always-on VPN. */
-  alwaysOn(): Promise<boolean>;
 }
 
-export default TurboModuleRegistry.get<Spec>('Phone');
+export default TurboModuleRegistry.getEnforcing<Spec>('Phone');

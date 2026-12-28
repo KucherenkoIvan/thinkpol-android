@@ -30,7 +30,7 @@ function Shown({ service, look }: { service: Service; look: Service['look'] }) {
           hasLink={page.hasLink}
           lines={look.says ? [look.says, ...refusal] : refusal}
           onJoin={form => service.join(form)}
-          onCancel={() => service.linkDropped()}
+          onCancel={() => service.turned()}
         />
       );
     case 'joining':
@@ -46,7 +46,12 @@ function Shown({ service, look }: { service: Service; look: Service['look'] }) {
       );
     case 'space':
       return (
-        <Space look={look} controls={page.controls} alwaysOn={service.alwaysOn} act={action => service.act(action)} />
+        <Space
+          look={look}
+          controls={page.controls}
+          act={action => service.act(action)}
+          onTurn={() => service.turned()}
+        />
       );
   }
 }

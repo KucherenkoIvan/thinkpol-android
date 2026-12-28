@@ -1,11 +1,11 @@
-import { AppState, BackHandler, Linking, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { AppState, BackHandler, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 import { act, create } from 'react-test-renderer';
 import { App } from '../src/App';
 import { SCENES, Standin } from './standin';
 
 let mockAgent: Standin;
-const mockPhone = { askForVpn: jest.fn(async () => true), alwaysOn: jest.fn(async () => true) };
+const mockPhone = { askForVpn: jest.fn(async () => true) };
 jest.mock('../src/NativeAgent', () => ({
   __esModule: true,
   get default() {
@@ -25,13 +25,14 @@ let appState: (state: string) => void;
 let goBack: (() => boolean)[];
 
 beforeEach(() => {
+  jest.clearAllMocks();
   jest.useFakeTimers();
   mockAgent = new Standin();
   mockPhone.askForVpn.mockResolvedValue(true);
-  mockPhone.alwaysOn.mockResolvedValue(true);
   goBack = [];
   jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
   jest.spyOn(Linking, 'sendIntent').mockResolvedValue();
+  jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('denied');
   jest.spyOn(Linking, 'addEventListener').mockImplementation(((_: string, listener: any) => {
     openLink = listener;
     return { remove: jest.fn() };
@@ -127,6 +128,7 @@ test('every choice of the main screen reaches the agent and is shown', async () 
   await press('Connected');
   expect(lastCall()).toEqual(['Connect', {}]);
   expect(mockPhone.askForVpn).toHaveBeenCalledTimes(1);
+  expect(PermissionsAndroid.request).toHaveBeenCalledWith('android.permission.POST_NOTIFICATIONS');
 
   await press('Exit');
   expect(isChecked('relay-home')).toBe(true);
@@ -202,8 +204,12 @@ test('addresses are added, changed and removed; a refused one is back in the fie
   expect(rules()).toEqual([{ prefix: '198.51.100.7', action: 'ADDRESS_ACTION_BLOCK' }]);
 
   // Android's own back leaves the page.
+  mockAgent.refusal = { code: 'bad_address_rule' };
+  await type('Address', 'home');
+  await press('Add');
   await settle(() => goBack.at(-1)!());
   expect(texts()).toContain('This phone');
+  expect(texts()).not.toContain('Not an address');
   expect(goBack).toEqual([]);
 });
 
@@ -248,6 +254,7 @@ test('the member who doesn’t allow the VPN is not connected', async () => {
   await show('disconnected');
   await press('Connected');
   expect(mockAgent.calls).toEqual([]);
+  expect(PermissionsAndroid.request).not.toHaveBeenCalled();
   expect(texts()).toContain('VPN not allowed');
   await settle(() => mockAgent.tell());
   expect(isChecked('Connected')).toBe(false);

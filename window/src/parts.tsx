@@ -181,22 +181,20 @@ export function Row(props: RowProps) {
       android_ripple={{ color: colors.line }}
       style={styles.row}
     >
-      <View style={styles.label}>
-        <Says color={off ? 'off' : color}>{label}</Says>
-        {under && (
-          <View style={styles.under}>
-            <View style={[styles.dot, { backgroundColor: colors[under.dot] }]} />
-            <Says size={14} color="dim">
-              {under.says}
-            </Says>
-          </View>
-        )}
-      </View>
-      {value !== undefined && (
-        <View style={styles.value}>
-          <Says color={off ? 'off' : 'dim'}>{value}</Says>
+      <View style={styles.words}>
+        <View style={styles.label}>
+          <Says color={off ? 'off' : color}>{label}</Says>
+          {under && (
+            <View style={styles.under}>
+              <View style={[styles.dot, { backgroundColor: colors[under.dot] }]} />
+              <Says size={14} color="dim">
+                {under.says}
+              </Says>
+            </View>
+          )}
         </View>
-      )}
+        {value !== undefined && <Says color={off ? 'off' : 'dim'}>{value}</Says>}
+      </View>
       {children}
       {onPress && !role && <Icon name="chevron" size={16} color={off ? 'off' : 'dim'} />}
     </Pressable>
@@ -403,10 +401,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 12,
   },
-  label: { flexGrow: 1, flexShrink: 1 },
+  // In large text a value goes under its label.
+  words: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
+  label: { flexGrow: 1, maxWidth: '100%' },
   under: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  value: { flexShrink: 1 },
   ring: { minWidth: 24, minHeight: 24, borderRadius: 12, borderWidth: 2, paddingHorizontal: 4 },
   track: { width: 52, height: 32, borderRadius: 16, borderWidth: 2, justifyContent: 'center' },
   knobOn: { width: 24, height: 24, borderRadius: 12, marginLeft: 22 },
@@ -420,6 +419,7 @@ const styles = StyleSheet.create({
   button: { minHeight: 48, borderRadius: 24, paddingHorizontal: 28, justifyContent: 'center' },
   plain: { paddingHorizontal: 12 },
   field: { borderWidth: 1, borderRadius: 14, marginTop: 6 },
-  fieldLabel: { position: 'absolute', top: -9, left: 12, paddingHorizontal: 4 },
-  input: { fontSize: 16, minHeight: 54, paddingHorizontal: 16 },
+  // On the border, and as far into the field as its text is large.
+  fieldLabel: { alignSelf: 'flex-start', marginTop: -9, marginLeft: 12, paddingHorizontal: 4 },
+  input: { fontSize: 16, minHeight: 46, paddingHorizontal: 16, paddingTop: 2 },
 });

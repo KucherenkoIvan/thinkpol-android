@@ -15,7 +15,7 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
         android:fullBackupContent="false"
-        android:icon="@drawable/vpn"
+        android:icon="@drawable/icon"
         android:label="@string/app_name"
         android:theme="@style/Window"
         android:usesCleartextTraffic="false">
@@ -28,6 +28,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="thinkpol" android:host="join" />
             </intent-filter>
         </activity>
 

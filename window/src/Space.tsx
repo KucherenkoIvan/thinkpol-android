@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import type * as api from './gen/localapi_pb';
 import type { Action, Controls, EntryNode, Look } from './model';
@@ -19,13 +19,17 @@ const RULE_ACTIONS: { value: api.AddressActionJson; label: string }[] = [
 ];
 
 type Act = (action: Action) => Promise<boolean>;
-type SpaceProps = { look: Look; controls: Controls; alwaysOn?: boolean; act: Act };
+type SpaceProps = { look: Look; controls: Controls; act: Act; onTurn: () => void };
 /** A page over the main one; an entry node's transports by its id. */
 type Open = 'exit' | 'split tunnel' | 'addresses' | { nodeId: string };
 
-export function Space({ look, controls, alwaysOn, act }: SpaceProps) {
+export function Space({ look, controls, act, onTurn }: SpaceProps) {
   const [open, setOpen] = useState<Open>();
-  const back = useCallback(() => setOpen(undefined), []);
+  const turn = (to?: Open) => {
+    onTurn();
+    setOpen(to);
+  };
+  const back = () => turn();
   const refusal = look.failure ? [look.failure] : [];
   const page = { lines: refusal, back };
   if (open === 'exit') {
@@ -68,12 +72,12 @@ export function Space({ look, controls, alwaysOn, act }: SpaceProps) {
             }
           />
         </Row>
-        <Row label="Exit" value={exit || 'None'} off={lan || exits.length === 0} onPress={() => setOpen('exit')} />
+        <Row label="Exit" value={exit || 'None'} off={lan || exits.length === 0} onPress={() => turn('exit')} />
       </Card>
       <Title>Split tunnel</Title>
       <Card>
-        <Row label="Through the tunnel" value={splitTunnel} off={lan} onPress={() => setOpen('split tunnel')} />
-        <Row label="Addresses" value={String(rules.length || 'None')} off={lan} onPress={() => setOpen('addresses')} />
+        <Row label="Through the tunnel" value={splitTunnel} off={lan} onPress={() => turn('split tunnel')} />
+        <Row label="Addresses" value={String(rules.length || 'None')} off={lan} onPress={() => turn('addresses')} />
       </Card>
       {entryNodes.length + devices.length > 0 && <Title>Connections</Title>}
       {entryNodes.length + devices.length > 0 && (
@@ -84,7 +88,7 @@ export function Space({ look, controls, alwaysOn, act }: SpaceProps) {
               label={name}
               under={linkLine(link)}
               value={choiceText(choice)}
-              onPress={() => setOpen({ nodeId })}
+              onPress={() => turn({ nodeId })}
             />
           ))}
           {devices.map(({ name, link }, i) => (
@@ -94,11 +98,7 @@ export function Space({ look, controls, alwaysOn, act }: SpaceProps) {
       )}
       <Title>This phone</Title>
       <Card>
-        <Row
-          label="Always-on VPN"
-          value={alwaysOn === undefined ? undefined : alwaysOn ? 'On' : 'Off'}
-          onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')}
-        />
+        <Row label="Always-on VPN" onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')} />
       </Card>
     </Page>
   );

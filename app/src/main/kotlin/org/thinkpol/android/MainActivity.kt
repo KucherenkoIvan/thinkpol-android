@@ -1,8 +1,13 @@
 package org.thinkpol.android
 
+import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
+import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.imagepipeline.core.ImagePipelineConfig
 import com.facebook.react.ReactActivity
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import kotlin.system.exitProcess
@@ -14,12 +19,26 @@ class MainActivity : ReactActivity() {
     override fun createReactActivityDelegate() = DefaultReactActivityDelegate(this, mainComponentName)
 
     override fun onCreate(state: Bundle?) {
+        // Opened again, by Android or from the recents, it gets the intent of the first time, whose link had its turn.
+        if (state != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent.data = null
+        // React Native does this on a thread of its own, now and then only after the first icon: a crash.
+        if (!Fresco.hasBeenInitialized()) {
+            Fresco.initialize(this, ImagePipelineConfig.newBuilder(this).apply { experiment().setBinaryXmlEnabled(true) }.build())
+        }
         super.onCreate(null)
         findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { v, insets ->
             val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
             v.setPadding(i.left, i.top, i.right, i.bottom)
             WindowInsets.CONSUMED
         }
+    }
+
+    /** Light or dark: React Native draws itself again and leaves out what is behind the system's bars. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        window.setBackgroundDrawableResource(R.color.window)
+        val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (newConfig.isNightModeActive) 0 else light, light)
     }
 
     /** Android would keep the first activity, and React Native in memory with it. */

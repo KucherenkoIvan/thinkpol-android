@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.RemoteException
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
@@ -15,10 +16,11 @@ import com.facebook.react.module.model.ReactModuleInfoProvider
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.thinkpol.window.NativeAgentSpec
+import org.thinkpol.window.NativePhoneSpec
 
 /** The app's native modules, each by its name. */
 class Modules : BaseReactPackage() {
-    private val all = mapOf(NativeAgentSpec.NAME to ::NativeAgent)
+    private val all = mapOf<String, (ReactApplicationContext) -> NativeModule>(NativeAgentSpec.NAME to ::NativeAgent, NativePhoneSpec.NAME to ::Phone)
 
     override fun getModule(name: String, reactContext: ReactApplicationContext) = all[name]?.invoke(reactContext)
 

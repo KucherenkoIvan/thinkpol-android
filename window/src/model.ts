@@ -146,7 +146,7 @@ export class Model {
     if (this.status && inSpace(this.status)) this.refuseLink();
   }
 
-  linkDropped() {
+  turned() {
     this.failure = this.link = undefined;
   }
 
@@ -224,7 +224,7 @@ export class Model {
       eye,
       title: status.spaceName || 'thinkpol',
       says,
-      failure: this.failure,
+      failure: this.failure === says ? undefined : this.failure,
       lines: [...new Set(lines)],
       page: { kind: 'space', controls: this.controls(status, lan, showsLinks) },
     };
