@@ -18,7 +18,9 @@ The processes are apart against crashes, not against each other: all three run a
 
 With the screen off and nothing to send, the agent closes its links, and the next packet opens them again. When the phone changes networks they are dialed anew at once.
 
-After the phone has started, the agent connects if its "connect on boot" is on.
+After the phone has started, the agent connects if *Connect at start* is on.
+
+*Apps* are the only ones that use the tunnel, picked on the phone or by the space; without a list every app does. The others stay outside, and what they send by binding to the tunnel's interface is dropped. So is what Android names no owner for: pings, and all lookups with a private DNS provider set by name in Android's settings ("Automatic" works). "Block connections without VPN" leaves the apps outside the list with no network.
 
 ## Build
 
@@ -33,4 +35,4 @@ make apk install
 
 ## Test
 
-`make test-device THINKPOL_VPN=../thinkpol-vpn` counts what leaves around the VPN while a part of the app is killed or updated or the VPN changes, on an emulator that adb sees, with the app in a space and connected. `CHECKS="core holder"` runs some of it. The window's own tests: `npm test` in `window/`.
+`make test-device THINKPOL_VPN=../thinkpol-vpn` counts what leaves around the VPN while a part of the app is killed or updated or the VPN changes, on an emulator that adb sees, with the app in a space and connected. With a list of apps, `com.android.shell` has to be on it. `CHECKS="core holder"` runs some of it. The window's own tests: `npm test` in `window/`.
