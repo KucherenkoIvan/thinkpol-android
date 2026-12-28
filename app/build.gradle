@@ -1,0 +1,48 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+def window = file("../window")
+
+react {
+    root = window
+    reactNativeDir = new File(window, "node_modules/react-native")
+    codegenDir = new File(window, "node_modules/@react-native/codegen")
+    cliFile = new File(window, "node_modules/react-native/cli.js")
+    entryFile = new File(window, "index.js")
+    autolinkLibrariesWithApp()
+}
+
+android {
+    namespace = "org.thinkpol.android"
+    ndkVersion = rootProject.ext.ndkVersion
+    buildToolsVersion = rootProject.ext.buildToolsVersion
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = "org.thinkpol.android"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode = 1
+        versionName = "0.1"
+    }
+    buildFeatures {
+        aidl = true
+        buildConfig = true
+    }
+    signingConfigs {
+        // The key stays outside of the repository, whose name and password the environment has.
+        release {
+            storeFile = System.getenv("THINKPOL_KEYSTORE") ? file(System.getenv("THINKPOL_KEYSTORE")) : null
+            storePassword = System.getenv("THINKPOL_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("THINKPOL_KEY_ALIAS")
+            keyPassword = System.getenv("THINKPOL_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.release } }
+}
+
+dependencies {
+    implementation(files("libs/agent.aar"))
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.react:hermes-android")
+}

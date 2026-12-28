@@ -1,0 +1,9 @@
+pluginManagement { includeBuild("window/node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+def window = file("window")
+extensions.configure(com.facebook.react.ReactSettingsExtension) {
+    it.autolinkLibrariesFromCommand(["npx", "--no-install", "react-native", "config"], window, layout.rootDirectory.files("window/package-lock.json", "window/package.json"))
+}
+rootProject.name = "thinkpol"
+include(":app")
+includeBuild("window/node_modules/@react-native/gradle-plugin")

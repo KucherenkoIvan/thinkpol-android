@@ -1,0 +1,8 @@
+/build/
+/app/build/
+/app/.cxx/
+/app/libs/
+/.gradle/
+/local.properties
+.kotlin/
+.DS_Store
