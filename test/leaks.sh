@@ -26,14 +26,17 @@ died() { kill -9 $(for p in "$@"; do pidof $P:$p; done); }
 
 ip link | grep -q ' tun[0-9]' || { echo "the app isn't connected"; exit 1; }
 input keyevent HOME
-for check in ${*:-nothing core holder vpn mode update off both}; do
+for check in ${*:-nothing core holder direct vpn mode update off both}; do
   window=$(pidof $P) && kill -9 $window
   case $check in
   nothing) leak 5 "nothing happens" 0 : ;;
   core) leak 7 "the core killed" 0 'died core' ;;
   holder) leak 8 "the holder killed" 0 'died holder' ;;
-  vpn) leak 7 "a new VPN, for an address that goes direct" - "./thinkpol address -socket $API 192.0.2.77 direct >/dev/null"
-    ./thinkpol address -socket $API 192.0.2.77 remove >/dev/null ;;
+  direct) leak 7 "an address that goes direct, and does no more" 0 "./thinkpol address -socket $API 192.0.2.77 direct >/dev/null; sleep 1; ./thinkpol address -socket $API 192.0.2.77 remove >/dev/null" ;;
+  # Android leaves a range as large as this one outside, until a new VPN without it.
+  vpn) ./thinkpol address -socket $API 240.0.0.0/4 direct >/dev/null
+    ./thinkpol disconnect -socket $API >/dev/null; ./thinkpol connect -socket $API >/dev/null; sleep 2
+    leak 7 "a new VPN, for a range that goes direct no more" - "./thinkpol address -socket $API 240.0.0.0/4 remove >/dev/null" ;;
   mode) TO=100.64.0.1; leak 8 "mode lan and back, to a node" - "./thinkpol mode -socket $API lan >/dev/null; sleep 1; ./thinkpol mode -socket $API tunnel >/dev/null"
     TO=192.0.2.9 ;;
   update) cp "$(pm path $P | cut -d: -f2)" app.apk
