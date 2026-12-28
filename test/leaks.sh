@@ -1,9 +1,10 @@
 # What leaves the phone around the VPN while a part of the app dies or the VPN changes, on an
 # emulator, as root (`make test-device`). The app is in a space, connected, in mode tunnel.
-# A new socket every half a millisecond sends to 192.0.2.9:9, and tcpdump counts what goes
-# out of any interface but the TUN. $1: which checks, all if empty.
+# Its window's process is killed first: with a window bound, less dies.
+# A new socket every half a millisecond or so sends to port 9 of an address, and tcpdump counts
+# what goes out of any interface but the TUN. Arguments: which checks, all without any.
 cd /data/local/tmp || exit 1
-P=org.thinkpol.android; API=/data/data/$P/agent/api/api.sock; FAILED=0
+P=org.thinkpol.android; API=/data/data/$P/agent/api/api.sock; TO=192.0.2.9; EVERY=500; FAILED=0
 
 fail() { echo "  FAILED: $1"; FAILED=1; }
 
@@ -11,7 +12,7 @@ fail() { echo "  FAILED: $1"; FAILED=1; }
 leak() {
   timeout $(($1 + 1)) tcpdump -n -tt -l -i any udp port 9 >cap 2>/dev/null </dev/null &
   sleep 0.5
-  su 2000 /data/local/tmp/burst "$1" >sent </dev/null &
+  su 2000 /data/local/tmp/burst "$1" $TO $EVERY >sent </dev/null &
   sleep 2
   eval "$4"
   wait
@@ -24,15 +25,24 @@ leak() {
 died() { kill -9 $(for p in "$@"; do pidof $P:$p; done); }
 
 ip link show tun0 >/dev/null 2>&1 || { echo "the app isn't connected"; exit 1; }
-for check in ${1:-nothing core holder vpn off both}; do
+input keyevent HOME
+for check in ${*:-nothing core holder vpn mode update off both}; do
+  window=$(pidof $P) && kill -9 $window
   case $check in
   nothing) leak 5 "nothing happens" 0 : ;;
   core) leak 7 "the core killed" 0 'died core' ;;
   holder) leak 8 "the holder killed" 0 'died holder' ;;
   vpn) leak 7 "a new VPN, for an address that goes direct" - "./thinkpol address -socket $API 192.0.2.77 direct >/dev/null"
     ./thinkpol address -socket $API 192.0.2.77 remove >/dev/null ;;
+  mode) TO=100.64.0.1; leak 8 "mode lan and back, to a node" - "./thinkpol mode -socket $API lan >/dev/null; sleep 1; ./thinkpol mode -socket $API tunnel >/dev/null"
+    TO=192.0.2.9 ;;
+  update) cp "$(pm path $P | cut -d: -f2)" app.apk
+    leak 15 "the app updated" - "pm install -r /data/local/tmp/app.apk >/dev/null"
+    rm app.apk ;;
   off) leak 7 "a second without the VPN, as a control" - "./thinkpol disconnect -socket $API >/dev/null; sleep 1; ./thinkpol connect -socket $API >/dev/null" ;;
-  both) leak 15 "the core and the holder killed" - 'died core holder' ;;
+  # Fewer: the emulator's own NAT breaks down under thousands that leave it in the clear.
+  both) EVERY=5000; leak 17 "the core and the holder killed" - 'died core holder'
+    EVERY=500 ;;
   esac
 done
 exit $FAILED

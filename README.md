@@ -6,13 +6,17 @@ The agent of [thinkpol-vpn](https://github.com/KucherenkoIvan/thinkpol-vpn) on a
 
 | Process | What it is | What it has |
 |---|---|---|
-| the window | React Native, `window/` | no key; closed, its process is gone |
+| the window | React Native, `window/` | is given no key; closed, its process is gone |
 | `:holder` | Kotlin, `Vpn.kt` and `Keep.kt` | Android's VPN, the notification, the phone's networks |
 | `:core` | the agent, thinkpol-vpn's `mobile/` | the node: its keys, links and routing |
 
 The window calls the agent's local API by method name, in protobuf's JSON (`window/src/NativeAgent.ts`), so nothing here knows what a call means. The core makes no VPN itself: it describes one and the holder has Android make it.
 
-While the core is away the holder keeps the VPN open, so traffic waits and doesn't go around; the core keeps a copy for a holder that dies. If both die at once, the VPN is gone until Android starts one of them again: about a second, or four if it happens again within a minute. "Block connections without VPN" in Android's settings covers that, but for some 15 ms.
+While the core is away the holder keeps the VPN open, so traffic waits and doesn't go around; the core keeps a copy for a holder that dies. If both die at once, the VPN is gone until Android starts one of them again, which takes 1 to 11 seconds. Traffic also goes around it between the phone's start and the app's, for a moment while the app is updated, and for less than 0.1 s when a new VPN replaces the old. "Block connections without VPN" in Android's settings covers all of that, but for some 15 ms.
+
+The processes are apart against crashes, not against each other: all three run as one Android user.
+
+With the screen off and nothing to send, the agent closes its links, and the next packet opens them again. When the phone changes networks they are dialed anew at once.
 
 After the phone has started, the agent connects if its "connect on boot" is on.
 
@@ -29,4 +33,4 @@ make apk install
 
 ## Test
 
-`make test-device THINKPOL_VPN=../thinkpol-vpn` counts what leaves around the VPN while a part of the app is killed or the VPN changes, on an emulator that adb sees, with the app in a space and connected. The window's own tests: `npm test` in `window/`.
+`make test-device THINKPOL_VPN=../thinkpol-vpn` counts what leaves around the VPN while a part of the app is killed or updated or the VPN changes, on an emulator that adb sees, with the app in a space and connected. `CHECKS="core holder"` runs some of it. The window's own tests: `npm test` in `window/`.
