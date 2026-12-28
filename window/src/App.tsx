@@ -67,6 +67,7 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
           spaces={spaces}
           controls={page.controls}
           act={action => store.act(action)}
+          onRefresh={() => store.refresh()}
           onTurn={() => store.turned()}
           onLeave={id => store.leave(id)}
         />

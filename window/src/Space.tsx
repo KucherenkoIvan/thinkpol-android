@@ -31,13 +31,14 @@ type SpaceProps = {
   spaces: ReactNode;
   controls: Controls;
   act: Act;
+  onRefresh: () => Promise<void>;
   onTurn: () => void;
   onLeave: (id: string) => void;
 };
 /** A page over the main one; an entry node's transports by its id. */
 type Open = 'spaces' | 'exit' | 'split tunnel' | 'addresses' | 'apps' | { nodeId: string };
 
-export function Space({ look, spaces, controls, act, onTurn, onLeave }: SpaceProps) {
+export function Space({ look, spaces, controls, act, onRefresh, onTurn, onLeave }: SpaceProps) {
   const [open, setOpen] = useState<Open>();
   const turn = (to?: Open) => {
     onTurn();
@@ -74,7 +75,7 @@ export function Space({ look, spaces, controls, act, onTurn, onLeave }: SpacePro
     </Head>
   );
   return (
-    <Page head={head} lines={[...refusal, ...look.lines]}>
+    <Page head={head} lines={[...refusal, ...look.lines]} onRefresh={onRefresh}>
       <Card>
         <Row label="Mode">
           <Segments

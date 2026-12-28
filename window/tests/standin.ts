@@ -117,6 +117,8 @@ export class Standin {
   running = true;
   /** The next call is refused with this. */
   refusal?: { code: string; userInfo?: Record<string, string> };
+  /** How long a refresh takes. */
+  refreshesIn = 0;
   calls: [string, any][] = [];
   private streams = new Map<string, string>();
   private listeners = new Set<(event: Event) => void>();
@@ -170,6 +172,7 @@ export class Standin {
     this.refusal = undefined;
     if (!this.running) throw { code: 'not_running' };
     if (refusal) throw refusal;
+    if (method === 'Refresh') await new Promise<void>(done => setTimeout(done, this.refreshesIn));
     if (method === 'ActivateSpace') {
       this.restart(() => this.goTo(asked.spaceId));
       return '{}';
