@@ -256,32 +256,37 @@ type AppsProps = SubPageProps & { apps: string[]; ofSpace: boolean; act: Act };
 
 function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
   const [installed, setInstalled] = useState<InstalledApp[]>();
-  // Those picked when the page opened are first and stay there, so no row moves under a finger.
-  const [first] = useState(apps);
+  // Sent once, as the page closes: each list makes a new VPN, and those on the way would hold meanwhile.
+  const [touched, setPicked] = useState<string[]>();
+  const picked = touched ?? apps;
   useEffect(() => {
     Phone.installedApps().then(setInstalled, () => setInstalled([]));
   }, []);
-  const set = (picked: string[]) =>
+  const isSame = picked.length === apps.length && picked.every(app => apps.includes(app));
+  const close = () => {
+    back();
+    if (isSame) return;
     act({
       method: 'SetApps',
       request: { apps: picked },
       shows: c => Object.assign(c, { apps: picked, areAppsOfSpace: false }),
     });
-  const tap = (app: string) => set(apps.includes(app) ? apps.filter(a => a !== app) : [...apps, app].sort());
+  };
+  const tap = (app: string) => setPicked(picked.includes(app) ? picked.filter(a => a !== app) : [...picked, app]);
   const names = new Map(installed?.map(({ app, name }) => [app, name]));
-  const listed = [...new Set([...first, ...apps.filter(app => !names.get(app))])];
   const others = (installed ?? [])
-    .filter(({ app, name }) => name && app !== GOOGLE_PUSH && !listed.includes(app))
+    .filter(({ app, name }) => name && app !== GOOGLE_PUSH && !apps.includes(app))
     .sort((a, b) => a.name.localeCompare(b.name));
   const stays = (app: string) =>
     app === GOOGLE_PUSH ? 'stays outside' : installed && !names.has(app) ? 'not on this phone' : undefined;
   return (
-    <Page title="Apps through the tunnel" onBack={back} lines={lines}>
+    <Page title="Apps through the tunnel" onBack={close} lines={lines}>
       <Card>
-        <Choice label="All" picked={apps.length === 0} onPress={() => set([])} />
+        <Choice label="All" picked={picked.length === 0} onPress={() => setPicked([])} />
       </Card>
-      {ofSpace && apps.length > 0 && <Title>Picked by the space</Title>}
-      {[listed.map(app => ({ app, name: names.get(app) ?? '' })), others]
+      {ofSpace && isSame && apps.length > 0 && <Title>Picked by the space</Title>}
+      {/* The picked ones of before are first, so no row moves under a finger. */}
+      {[apps.map(app => ({ app, name: names.get(app) ?? '' })), others]
         .filter(some => some.length > 0)
         .map((some, i) => (
           <Card key={i}>
@@ -290,7 +295,7 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
                 key={app}
                 label={name || app}
                 under={stays(app)}
-                picked={apps.includes(app)}
+                picked={picked.includes(app)}
                 place={0}
                 onPress={() => tap(app)}
               />

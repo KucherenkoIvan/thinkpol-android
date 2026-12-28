@@ -13,10 +13,7 @@ const WORDS: Record<string, string> = {
   dns_not_protected: 'DNS may go around the tunnel',
   entries_skipped: 'Some of the space can’t be used',
   exit_node_no_handshake: 'The exit node doesn’t answer',
-  files_elsewhere: 'Started with other files',
   host_not_restored: 'Disconnected, but not all put back',
-  'kill_switch_not_enforced: remove_failed': 'Kill switch still in place',
-  kill_switch_not_enforced: 'Kill switch not in place',
   fallback_only: 'Only for when the others fail',
   isolation_mismatch: 'The space has this phone as a server',
   no_exit: 'No exit offered',
@@ -36,7 +33,7 @@ const WORDS: Record<string, string> = {
 
 /** A code of the agent's in a few words, with its detail if it has one. */
 function words(code: string, detail: string): string {
-  const known = WORDS[`${code}: ${detail}`] ?? WORDS[code];
+  const known = WORDS[code];
   // The other details say it again, or are the agent's own words.
   if (known) return code === 'start_failed' && detail ? `${known}: ${detail.replaceAll('_', ' ')}` : known;
   const text = code.replaceAll('_', ' ');

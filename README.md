@@ -20,7 +20,7 @@ With the screen off and nothing to send, the agent closes its links, and the nex
 
 After the phone has started, the agent connects if *Connect at start* is on.
 
-*Apps* are the only ones that use the tunnel, picked on the phone or by the space; without a list every app does. The others stay outside, and what they send by binding to the tunnel's interface is dropped. So is what Android names no owner for: pings, and all lookups with a private DNS provider set by name in Android's settings ("Automatic" works). "Block connections without VPN" leaves the apps outside the list with no network.
+*Apps* are the only ones that use the tunnel, picked on the phone or by the space; without a list every app does. The others stay outside, and what they send by binding to the tunnel's interface is dropped. What Android downloads for an app goes that app's way. Dropped as well is what Android names no owner for: pings, and all lookups with a private DNS provider set by name in Android's settings ("Automatic" works). "Block connections without VPN" leaves the apps outside the list with no network.
 
 ## Build
 

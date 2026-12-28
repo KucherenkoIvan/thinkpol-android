@@ -223,7 +223,6 @@ test('the space’s apps are ticked until the member picks', async () => {
     sources: { apps: 'space' },
   });
   await settle(() => mockAgent.tell());
-  const picked = () => mockAgent.calls.at(-1);
   const rows = () => pressables().map(says);
   expect(texts()).toContain('3');
   await press('Apps');
@@ -232,16 +231,26 @@ test('the space’s apps are ticked until the member picks', async () => {
   expect(order.slice(1).map(isChecked)).toEqual([false, true, true, true, false]);
   expect(texts()).toContain('Picked by the space');
   expect(texts().filter(text => text === 'not on this phone')).toHaveLength(1);
+  await press('Back');
+  expect(mockAgent.calls).toEqual([]);
 
-  await press('org.example.gone');
-  expect(picked()).toEqual(['SetApps', { apps: ['org.example.mail', 'org.example.part'] }]);
+  // Only the list that is left counts, not those on the way to it.
+  await press('Apps');
+  for (const app of ['Mail', 'org.example.gone', 'org.example.part']) await press(app);
+  expect(isChecked('All')).toBe(true);
   expect(texts()).not.toContain('Picked by the space');
   await press('Bank');
-  expect(picked()).toEqual(['SetApps', { apps: ['org.example.bank', 'org.example.mail', 'org.example.part'] }]);
   expect(rows()).toEqual(order);
+  expect(mockAgent.calls).toEqual([]);
+  await press('Back');
+  expect(mockAgent.calls).toEqual([['SetApps', { apps: ['org.example.bank'] }]]);
+  expect(texts()).toContain('1');
+
+  await press('Apps');
   await press('All');
-  expect(picked()).toEqual(['SetApps', { apps: [] }]);
-  expect(isChecked('All') && !isChecked('Mail')).toBe(true);
+  await press('Back');
+  expect(mockAgent.calls.at(-1)).toEqual(['SetApps', { apps: [] }]);
+  expect(texts()).toContain('All');
 });
 
 test.each(['connected', 'removed'])('the member leaves the space, %s, and joins another', async scene => {
@@ -254,9 +263,9 @@ test.each(['connected', 'removed'])('the member leaves the space, %s, and joins 
   await answer('Cancel');
   expect(methods()).toEqual([]);
 
-  mockAgent.refusal = { code: 'files_elsewhere' };
+  mockAgent.refusal = { code: 'host_not_restored' };
   await answer('Leave');
-  expect(texts()).toContain('Started with other files');
+  expect(texts()).toContain('Disconnected, but not all put back');
   expect(texts()).toContain('home');
 
   await answer('Leave');

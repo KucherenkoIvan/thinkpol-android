@@ -36,8 +36,12 @@ class Vpn : VpnService() {
     private companion object {
         /** Google's push keeps one connection open for the whole phone, and drops it with every VPN. */
         const val GOOGLE_PUSH = "com.google.android.gms"
-        /** In a VPN for none of the phone's apps: Android takes no app at all for every one. It is no app, and always there. */
-        const val SHELL = "com.android.shell"
+        /**
+         * Downloads for the other apps, each over the network of the one that asked. So it is in
+         * every VPN for some apps, also where none of them is on the phone: Android takes no app
+         * at all for every one.
+         */
+        const val DOWNLOADS = "com.android.providers.downloads"
         const val SHORT_LIFE_MS = 5_000L
         const val LONGEST_WAIT_MS = 30_000L
         /** Android doesn't say when a process it was only just starting has died, nor start it again. */
@@ -60,7 +64,8 @@ class Vpn : VpnService() {
 
     private val holder = object : IHolder.Stub() {
         override fun setUp(vpn: String): ParcelFileDescriptor = synchronized(this@Vpn) {
-            if (tun == null || vpn != this@Vpn.vpn || made != covered(vpn)) establish(vpn)
+            val isForAll = covered(vpn).orEmpty().all { (app, uid) -> made?.get(app) == uid }
+            if (tun == null || vpn != this@Vpn.vpn || !isForAll) establish(vpn)
             Keep.say(this@Vpn, R.string.running)
             tun!!.dup()
         }
@@ -143,7 +148,7 @@ class Vpn : VpnService() {
     /** The apps on this phone that the VPN is for, null for every app. This one and Google's push stay outside. */
     private fun covered(vpn: String): Map<String, Int>? {
         val listed = apps(vpn)
-        return if (listed.isEmpty()) null else uids(listed - packageName - GOOGLE_PUSH).ifEmpty { uids(setOf(SHELL)) }
+        return if (listed.isEmpty()) null else uids(listed - packageName - GOOGLE_PUSH + DOWNLOADS)
     }
 
     private fun uids(apps: Set<String>) = apps.mapNotNull {
