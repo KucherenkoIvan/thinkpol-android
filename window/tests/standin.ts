@@ -173,6 +173,14 @@ export class Standin {
       this.play('no space');
       return '{}';
     }
+    if (method === 'Leave') {
+      // One more status of the space, then the agent is away until it is started again.
+      setTimeout(() => {
+        this.tell();
+        this.stop();
+      }, 5);
+      return '{}';
+    }
     this.set(method, asked);
     return JSON.stringify({ status: this.status });
   };

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 import type * as api from './gen/localapi_pb';
 import type { Action, Controls, EntryNode, Look } from './model';
 import { choiceText, tapped } from './model';
@@ -21,11 +21,11 @@ const RULE_ACTIONS: { value: api.AddressActionJson; label: string }[] = [
 ];
 
 type Act = (action: Action) => Promise<boolean>;
-type SpaceProps = { look: Look; controls: Controls; act: Act; onTurn: () => void };
+type SpaceProps = { look: Look; controls: Controls; act: Act; onTurn: () => void; onLeave: () => void };
 /** A page over the main one; an entry node's transports by its id. */
 type Open = 'exit' | 'split tunnel' | 'addresses' | 'apps' | { nodeId: string };
 
-export function Space({ look, controls, act, onTurn }: SpaceProps) {
+export function Space({ look, controls, act, onTurn, onLeave }: SpaceProps) {
   const [open, setOpen] = useState<Open>();
   const turn = (to?: Open) => {
     onTurn();
@@ -50,7 +50,12 @@ export function Space({ look, controls, act, onTurn }: SpaceProps) {
   const node = open && controls.entryNodes.find(n => n.nodeId === open.nodeId);
   if (node) return <Transports {...page} node={node} act={act} />;
 
-  const { lan, exits, exit, rules, entryNodes, devices } = controls;
+  const { space, lan, exits, exit, rules, entryNodes, devices } = controls;
+  const askToLeave = () =>
+    Alert.alert(`Leave ${space}?`, 'This phone forgets its keys. Coming back takes a new join link.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: onLeave },
+    ]);
   const hasConnections = entryNodes.length + devices.length > 0;
   const splitTunnel = SPLIT_TUNNELS.find(([name]) => name === controls.splitTunnel)?.[1] ?? '';
   const toggle = (on: boolean) =>
@@ -109,6 +114,9 @@ export function Space({ look, controls, act, onTurn }: SpaceProps) {
           onChange={on => act({ method: 'SetConnectOnBoot', request: { on }, shows: c => (c.connectOnBoot = on) })}
         />
         <Row label="Always-on VPN" onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')} />
+      </Card>
+      <Card>
+        <Row role="button" label={`Leave ${space}…`} onPress={askToLeave} />
       </Card>
     </Page>
   );

@@ -1348,6 +1348,42 @@ export declare type QuitResponseJson = {
 export declare const QuitResponseSchema: GenMessage<QuitResponse, {jsonType: QuitResponseJson}>;
 
 /**
+ * @generated from message thinkpol.localapi.v1.LeaveRequest
+ */
+export declare type LeaveRequest = Message<"thinkpol.localapi.v1.LeaveRequest"> & {
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.LeaveRequest
+ */
+export declare type LeaveRequestJson = {
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.LeaveRequest.
+ * Use `create(LeaveRequestSchema)` to create a new message.
+ */
+export declare const LeaveRequestSchema: GenMessage<LeaveRequest, {jsonType: LeaveRequestJson}>;
+
+/**
+ * @generated from message thinkpol.localapi.v1.LeaveResponse
+ */
+export declare type LeaveResponse = Message<"thinkpol.localapi.v1.LeaveResponse"> & {
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.LeaveResponse
+ */
+export declare type LeaveResponseJson = {
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.LeaveResponse.
+ * Use `create(LeaveResponseSchema)` to create a new message.
+ */
+export declare const LeaveResponseSchema: GenMessage<LeaveResponse, {jsonType: LeaveResponseJson}>;
+
+/**
  * @generated from message thinkpol.localapi.v1.TailLogsRequest
  */
 export declare type TailLogsRequest = Message<"thinkpol.localapi.v1.TailLogsRequest"> & {
@@ -6549,6 +6585,23 @@ export declare const LocalService: GenService<{
     methodKind: "unary";
     input: typeof QuitRequestSchema;
     output: typeof QuitResponseSchema;
+  },
+  /**
+   * Leave takes the machine out of its space: as Quit it turns the kill switch
+   * off and takes the data plane down, then it removes the machine's keys, the
+   * space's map and lists and the member's choices. The service goes on as on a
+   * machine that is in no space, so the API is gone for a moment. It needs no
+   * server, and works after the admin removed the machine; the admin isn't told.
+   * It fails as Quit does, and then the machine is still in the space.
+   * FAILED_PRECONDITION "no_space", "closed_off", and "files_elsewhere" for a service
+   * started with -map or -no-config.
+   *
+   * @generated from rpc thinkpol.localapi.v1.LocalService.Leave
+   */
+  leave: {
+    methodKind: "unary";
+    input: typeof LeaveRequestSchema;
+    output: typeof LeaveResponseSchema;
   },
   /**
    * TailLogs sends the agent's in-memory log: the last lines, then, when

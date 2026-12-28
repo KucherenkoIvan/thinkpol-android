@@ -1,4 +1,4 @@
-import { AppState, BackHandler, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 import { act, create } from 'react-test-renderer';
 import { App } from '../src/App';
@@ -242,6 +242,33 @@ test('the space’s apps are ticked until the member picks', async () => {
   await press('All');
   expect(picked()).toEqual(['SetApps', { apps: [] }]);
   expect(isChecked('All') && !isChecked('Mail')).toBe(true);
+});
+
+test.each(['connected', 'removed'])('the member leaves the space, %s, and joins another', async scene => {
+  await show(scene);
+  const ask = jest.spyOn(Alert, 'alert').mockReturnValue();
+  const answer = (text: string) => settle(() => ask.mock.lastCall![2]!.find(b => b.text === text)!.onPress?.());
+  const methods = () => mockAgent.calls.map(([method]) => method);
+  await press('Leave home…');
+  expect(ask.mock.lastCall![0]).toBe('Leave home?');
+  await answer('Cancel');
+  expect(methods()).toEqual([]);
+
+  mockAgent.refusal = { code: 'files_elsewhere' };
+  await answer('Leave');
+  expect(texts()).toContain('Started with other files');
+  expect(texts()).toContain('home');
+
+  await answer('Leave');
+  expect(methods()).toEqual(['Leave', 'Leave']);
+  expect(texts()).toContain('Starting…');
+  await pass(15_000);
+  expect(texts()).toContain('Starting…');
+  expect(texts()).not.toContain('Not running');
+  mockAgent.running = true;
+  await settle(() => mockAgent.play('no space'), 1_100);
+  expect(texts()).toContain('Join a space');
+  expect(field('Join link')).toBeDefined();
 });
 
 test('without an exit there is only LAN to pick', async () => {

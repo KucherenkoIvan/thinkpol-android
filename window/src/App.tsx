@@ -51,6 +51,7 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
           controls={page.controls}
           act={action => store.act(action)}
           onTurn={() => store.turned()}
+          onLeave={() => store.leave()}
         />
       );
   }

@@ -14,6 +14,7 @@ export class Store {
   private stopJoin?: () => void;
   private clock?: ReturnType<typeof setInterval>;
   private isJoining = false;
+  private isLeaving = false;
   look: Look = this.model.look(Date.now());
 
   readonly subscribe = (listener: () => void) => {
@@ -129,6 +130,20 @@ export class Store {
       this.change(() => this.model.failed(failure as Failure));
     } finally {
       this.isJoining = false;
+    }
+  }
+
+  async leave() {
+    if (this.isLeaving) return;
+    this.isLeaving = true;
+    this.turned();
+    try {
+      await call('Leave', {});
+      this.change(() => this.model.left(Date.now()));
+    } catch (failure) {
+      this.change(() => this.model.failed(failure as Failure));
+    } finally {
+      this.isLeaving = false;
     }
   }
 

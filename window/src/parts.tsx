@@ -165,7 +165,7 @@ type RowProps = {
   off?: boolean;
   /** Pressed, it opens something, unless it has a role of its own. */
   onPress?: () => void;
-  role?: 'radio' | 'checkbox' | 'switch';
+  role?: 'radio' | 'checkbox' | 'switch' | 'button';
   checked?: boolean;
   children?: ReactNode;
 };
