@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Children, Fragment, useEffect } from 'react';
+import type { FlatListProps } from 'react-native';
 import {
   ActivityIndicator,
   BackHandler,
+  FlatList,
   Image,
   Pressable,
   ScrollView,
@@ -12,6 +14,7 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { ICON_SIDE } from './appIcon';
 import type { Eye } from './model';
 import { clean } from './words';
 
@@ -90,10 +93,21 @@ export function Tile({ eye, size }: { eye: Eye; size: number }) {
   );
 }
 
-type PageProps = { title?: string; head?: ReactNode; onBack?: () => void; lines: string[]; foot?: ReactNode; children?: ReactNode };
+type PageProps = {
+  title?: string;
+  head?: ReactNode;
+  onBack?: () => void;
+  /** Stays there while the rest scrolls. */
+  top?: ReactNode;
+  lines: string[];
+  /** Rows under the rest, of which only those near the screen are there. */
+  list?: FlatListProps<any> & { ref: Ref<FlatList> };
+  foot?: ReactNode;
+  children?: ReactNode;
+};
 
 /** A screen: its bar or its head, what is wrong, the rest, and the buttons at its foot. */
-export function Page({ title, head, onBack, lines, foot, children }: PageProps) {
+export function Page({ title, head, onBack, top, lines, list, foot, children }: PageProps) {
   const colors = useColors();
   useEffect(() => {
     if (!onBack) return;
@@ -103,6 +117,21 @@ export function Page({ title, head, onBack, lines, foot, children }: PageProps) 
     });
     return () => listening.remove();
   }, [onBack]);
+  const rest = (
+    <>
+      {head}
+      {lines.length > 0 && (
+        <View accessibilityLiveRegion="polite">
+          <Card>
+            {lines.map(line => (
+              <Row key={line} label={line} color="red" />
+            ))}
+          </Card>
+        </View>
+      )}
+      {children}
+    </>
+  );
   return (
     <View style={[styles.page, { backgroundColor: colors.back }]}>
       {title !== undefined && (
@@ -113,19 +142,20 @@ export function Page({ title, head, onBack, lines, foot, children }: PageProps) 
           </View>
         </View>
       )}
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        {head}
-        {lines.length > 0 && (
-          <View accessibilityLiveRegion="polite">
-            <Card>
-              {lines.map(line => (
-                <Row key={line} label={line} color="red" />
-              ))}
-            </Card>
-          </View>
-        )}
-        {children}
-      </ScrollView>
+      {top && <View style={styles.top}>{top}</View>}
+      {list ? (
+        <FlatList
+          {...list}
+          ListHeaderComponent={<View style={styles.rest}>{rest}</View>}
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          windowSize={5}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={[styles.body, styles.rest]} keyboardShouldPersistTaps="handled">
+          {rest}
+        </ScrollView>
+      )}
       {foot && <View style={styles.foot}>{foot}</View>}
     </View>
   );
@@ -155,8 +185,23 @@ export function Card({ children }: { children: ReactNode }) {
   );
 }
 
+type SliceProps = { first: boolean; last: boolean; children: ReactNode };
+
+/** One row of a card in a list. */
+export function Slice({ first, last, children }: SliceProps) {
+  const colors = useColors();
+  return (
+    <View style={[styles.slice, first && styles.sliceFirst, last && styles.sliceLast, { backgroundColor: colors.card }]}>
+      {!first && <View style={[styles.line, { backgroundColor: colors.line }]} />}
+      {children}
+    </View>
+  );
+}
+
 type RowProps = {
   label: string;
+  /** The address of an app’s icon, which has its place even if there is none. */
+  icon?: string;
   color?: Color;
   /** A line under the label, with a dot of its colour. */
   under?: { dot: Color; says: string };
@@ -171,7 +216,7 @@ type RowProps = {
 };
 
 export function Row(props: RowProps) {
-  const { label, color = 'text', under, value, off = false, onPress, role, checked, children } = props;
+  const { label, icon, color = 'text', under, value, off = false, onPress, role, checked, children } = props;
   const colors = useColors();
   return (
     <Pressable
@@ -183,6 +228,7 @@ export function Row(props: RowProps) {
       android_ripple={{ color: colors.line }}
       style={styles.row}
     >
+      {icon !== undefined && <Image source={{ uri: icon }} style={styles.appIcon} />}
       <View style={styles.words}>
         <View style={styles.label}>
           <Says color={off ? 'off' : color}>{label}</Says>
@@ -205,6 +251,7 @@ export function Row(props: RowProps) {
 
 type ChoiceProps = {
   label: string;
+  icon?: string;
   picked: boolean;
   /** Why it does nothing. */
   under?: string;
@@ -215,11 +262,12 @@ type ChoiceProps = {
 };
 
 /** One of several to pick from. */
-export function Choice({ label, under, picked, place, off, onPress }: ChoiceProps) {
+export function Choice({ label, icon, under, picked, place, off, onPress }: ChoiceProps) {
   const color = useColors()[off ? 'off' : picked ? 'blue' : 'dim'];
   return (
     <Row
       label={label}
+      icon={icon}
       under={under === undefined ? undefined : { dot: 'off', says: under }}
       off={off}
       role={place === undefined ? 'radio' : 'checkbox'}
@@ -353,9 +401,11 @@ type FieldProps = {
   placeholder?: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
+  /** Empties it at a tap. */
+  clears?: boolean;
 };
 
-export function Field({ label, value, placeholder, onChange, onSubmit }: FieldProps) {
+export function Field({ label, value, placeholder, onChange, onSubmit, clears }: FieldProps) {
   const colors = useColors();
   return (
     <View style={[styles.field, { borderColor: colors.off }]}>
@@ -364,18 +414,21 @@ export function Field({ label, value, placeholder, onChange, onSubmit }: FieldPr
           {label}
         </Says>
       </View>
-      <TextInput
-        accessibilityLabel={label}
-        value={value}
-        placeholder={placeholder}
-        placeholderTextColor={colors.off}
-        onChangeText={onChange}
-        onSubmitEditing={onSubmit}
-        submitBehavior={onSubmit ? 'submit' : 'blurAndSubmit'}
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={[styles.input, { color: colors.text }]}
-      />
+      <View style={styles.typed}>
+        <TextInput
+          accessibilityLabel={label}
+          value={value}
+          placeholder={placeholder}
+          placeholderTextColor={colors.off}
+          onChangeText={onChange}
+          onSubmitEditing={onSubmit}
+          submitBehavior={onSubmit ? 'submit' : 'blurAndSubmit'}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[styles.input, { color: colors.text }]}
+        />
+        {clears && value !== '' && <IconButton icon="remove" label="Clear" onPress={() => onChange('')} />}
+      </View>
     </View>
   );
 }
@@ -387,7 +440,9 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingHorizontal: 8 },
   title: { flexShrink: 1, paddingHorizontal: 12 },
   icon: { width: 48, height: 48 },
-  body: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 16 },
+  top: { paddingHorizontal: 16, paddingBottom: 8 },
+  body: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24 },
+  rest: { gap: 16 },
   foot: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -397,6 +452,9 @@ const styles = StyleSheet.create({
   },
   heading: { paddingHorizontal: 6, marginBottom: -8 },
   card: { borderRadius: 20, overflow: 'hidden' },
+  slice: { overflow: 'hidden' },
+  sliceFirst: { marginTop: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  sliceLast: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   line: { height: StyleSheet.hairlineWidth },
   row: {
     flexDirection: 'row',
@@ -406,6 +464,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 12,
   },
+  appIcon: { width: ICON_SIDE, height: ICON_SIDE },
   // In large text a value goes under its label.
   words: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
   label: { flexGrow: 1, maxWidth: '100%' },
@@ -427,5 +486,6 @@ const styles = StyleSheet.create({
   field: { borderWidth: 1, borderRadius: 14, marginTop: 6 },
   // On the border, and as far into the field as its text is large.
   fieldLabel: { alignSelf: 'flex-start', marginTop: -9, marginLeft: 12, paddingHorizontal: 4 },
-  input: { fontSize: 16, minHeight: 46, paddingHorizontal: 16, paddingTop: 2 },
+  typed: { flexDirection: 'row', alignItems: 'center' },
+  input: { flex: 1, fontSize: 16, minHeight: 48, paddingHorizontal: 16, paddingTop: 2 },
 });

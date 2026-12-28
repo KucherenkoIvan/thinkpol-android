@@ -39,6 +39,7 @@
             </intent-filter>
         </activity>
 
+        <provider android:name=".Icons" android:authorities="org.thinkpol.android.icons" android:exported="false" />
         <service android:name=".Keep" android:exported="false" android:foregroundServiceType="specialUse" android:process=":holder">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="VPN" />
         </service>

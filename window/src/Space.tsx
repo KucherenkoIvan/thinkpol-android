@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { FlatList } from 'react-native';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { iconOf } from './appIcon';
 import type * as api from './gen/localapi_pb';
 import type { Action, Controls, EntryNode, Look } from './model';
 import { choiceText, tapped } from './model';
 import type { InstalledApp } from './NativePhone';
 import Phone from './NativePhone';
-import { Button, Card, Choice, Field, IconButton, Page, Row, Says, Segments, Switch, SwitchRow, Tile, Title } from './parts';
+import { Button, Card, Choice, Field, IconButton, Page, Row, Says, Segments, Slice, Switch, SwitchRow, Tile, Title } from './parts';
+import { clean } from './words';
 
 /** The split tunnels by the agent's names, and as the app calls them. */
 const SPLIT_TUNNELS = [
@@ -259,8 +262,11 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
   // Sent once, as the page closes: each list makes a new VPN, and those on the way would hold meanwhile.
   const [touched, setPicked] = useState<string[]>();
   const picked = touched ?? apps;
+  const [typed, setTyped] = useState('');
+  const list = useRef<FlatList>(null);
   useEffect(() => {
-    Phone.installedApps().then(setInstalled, () => setInstalled([]));
+    const byName = (all: InstalledApp[]) => all.sort((a, b) => a.name.localeCompare(b.name));
+    Phone.installedApps().then(all => setInstalled(byName(all)), () => setInstalled([]));
   }, []);
   const isSame = picked.length === apps.length && picked.every(app => apps.includes(app));
   const close = () => {
@@ -274,39 +280,65 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
   };
   const tap = (app: string) => setPicked(picked.includes(app) ? picked.filter(a => a !== app) : [...picked, app]);
   const names = new Map(installed?.map(({ app, name }) => [app, name]));
-  const others = (installed ?? [])
-    .filter(({ app, name }) => name && app !== GOOGLE_PUSH && !apps.includes(app))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const others = (installed ?? []).filter(({ app, name }) => name && app !== GOOGLE_PUSH && !apps.includes(app));
+  const wanted = typed.trim().toLowerCase();
+  const matches = ({ app, name }: InstalledApp) => `${clean(name)}\n${app}`.toLowerCase().includes(wanted);
+  // The picked ones of before are first, so no row moves under a finger.
+  const rows = [apps.map(app => ({ app, name: names.get(app) ?? '' })), others]
+    .map(some => some.filter(matches))
+    .flatMap(some => some.map((app, i) => ({ ...app, first: i === 0, last: i === some.length - 1 })));
+  const search = (text: string) => {
+    setTyped(text);
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  };
   const stays = (app: string) =>
     app === GOOGLE_PUSH ? 'stays outside' : installed && !names.has(app) ? 'not on this phone' : undefined;
   return (
-    <Page title="Apps through the tunnel" onBack={close} lines={lines}>
-      <Card>
-        <Choice label="All" picked={picked.length === 0} onPress={() => setPicked([])} />
-      </Card>
-      {ofSpace && isSame && apps.length > 0 && <Title>Picked by the space</Title>}
-      {/* The picked ones of before are first, so no row moves under a finger. */}
-      {[apps.map(app => ({ app, name: names.get(app) ?? '' })), others]
-        .filter(some => some.length > 0)
-        .map((some, i) => (
-          <Card key={i}>
-            {some.map(({ app, name }) => (
-              <Choice
-                key={app}
-                label={name || app}
-                under={stays(app)}
-                picked={picked.includes(app)}
-                place={0}
-                onPress={() => tap(app)}
-              />
-            ))}
-          </Card>
-        ))}
+    <Page
+      title="Apps through the tunnel"
+      onBack={close}
+      top={<Field label="Search" value={typed} onChange={search} clears />}
+      lines={lines}
+      list={{
+        ref: list,
+        data: rows,
+        keyExtractor: ({ app }) => app,
+        renderItem: ({ item: { app, name, first, last } }) => (
+          <Slice first={first} last={last}>
+            <Choice
+              label={name || app}
+              icon={iconOf(app)}
+              under={stays(app)}
+              picked={picked.includes(app)}
+              place={0}
+              onPress={() => tap(app)}
+            />
+          </Slice>
+        ),
+      }}
+    >
+      <View>
+        {/* Also during a search: the last app unticked turns it on. */}
+        <Card>
+          <Choice label="All" picked={picked.length === 0} onPress={() => setPicked([])} />
+        </Card>
+        <View accessibilityLiveRegion="polite">
+          {wanted && installed && rows.length === 0 && (
+            <View style={styles.nothing}>
+              <Says center color="dim">
+                Nothing found
+              </Says>
+            </View>
+          )}
+        </View>
+      </View>
+      {!wanted && ofSpace && isSame && apps.length > 0 && <Title>Picked by the space</Title>}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  nothing: { paddingTop: 24 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
   texts: { flex: 1 },
   rule: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingLeft: 16, paddingVertical: 8 },
