@@ -5,7 +5,7 @@ NDK := $(ANDROID_HOME)/ndk/28.2.13676358
 GRADLE := ./gradlew --no-daemon --max-workers=2
 APK := app/build/outputs/apk/release/app-release.apk
 
-.PHONY: help agent apk install
+.PHONY: help agent apk install test-device
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -22,3 +22,10 @@ apk: ## the app, signed with THINKPOL_KEYSTORE (needs `make agent` and `npm ci` 
 
 install: ## the app onto the device that adb sees
 	adb install -r $(APK)
+
+test-device: ## what leaks, on the emulator that adb sees: the app installed, in a space and connected (needs THINKPOL_VPN)
+	mkdir -p build/test
+	$(NDK)/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android33-clang -O2 -o build/test/burst test/burst.c
+	cd $(THINKPOL_VPN) && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -o $(CURDIR)/build/test/thinkpol ./cmd/thinkpol
+	adb root && adb wait-for-device && adb push build/test/burst build/test/thinkpol test/leaks.sh /data/local/tmp/
+	adb shell sh /data/local/tmp/leaks.sh $(CHECKS)

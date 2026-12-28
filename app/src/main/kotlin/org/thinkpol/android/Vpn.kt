@@ -39,7 +39,8 @@ class Vpn : VpnService() {
     private var core: ICore? = null
     private var tun: ParcelFileDescriptor? = null
     private var vpn = ""
-    private var network = Triple("", "", "")
+    /** The phone's address, gateway and resolvers, once Android has said them. */
+    private var network: Triple<String, String, String>? = null
     private var bound = false
     private var boundAt = 0L
     private var wait = 0L
@@ -59,11 +60,11 @@ class Vpn : VpnService() {
             core = c
             try {
                 synchronized(this@Vpn) {
-                    // Android closes a VPN whose TUN nobody has, and lets some traffic out
-                    // while a new one takes over: the core's is this app's own from before.
+                    // The VPN there was before this process: another one in its place would
+                    // let some traffic out.
                     if (tun == null) c.tun()?.let { tun = it; vpn = c.vpn() }
                 }
-                network.let { (address, gateway, resolvers) -> c.network(address, gateway, resolvers) }
+                network?.let { (address, gateway, resolvers) -> c.network(address, gateway, resolvers) }
                 c.attach(holder)
             } catch (_: RemoteException) { /* onServiceDisconnected comes */ }
         }

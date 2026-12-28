@@ -1,0 +1,38 @@
+# What leaves the phone around the VPN while a part of the app dies or the VPN changes, on an
+# emulator, as root (`make test-device`). The app is in a space, connected, in mode tunnel.
+# A new socket every half a millisecond sends to 192.0.2.9:9, and tcpdump counts what goes
+# out of any interface but the TUN. $1: which checks, all if empty.
+cd /data/local/tmp || exit 1
+P=org.thinkpol.android; API=/data/data/$P/agent/api/api.sock; FAILED=0
+
+fail() { echo "  FAILED: $1"; FAILED=1; }
+
+# leak <seconds> <name> <most packets allowed, or -> <command run 2 s in>
+leak() {
+  timeout $(($1 + 1)) tcpdump -n -tt -l -i any udp port 9 >cap 2>/dev/null </dev/null &
+  sleep 0.5
+  su 2000 /data/local/tmp/burst "$1" >sent </dev/null &
+  sleep 2
+  eval "$4"
+  wait
+  grep -v ' tun[0-9]' cap | grep ' Out ' >clear
+  n=$(wc -l <clear)
+  echo "$2: $(cat sent), $n in the clear$(awk 'NR==1{f=$1} {l=$1} END{if(NR) printf ", over %.0f ms", (l-f)*1000}' clear)"
+  [ "$3" = - ] || [ "$n" -le "$3" ] || fail "at most $3"
+  timeout 20 sh -c "until ping -c1 -W1 1.1.1.1 >/dev/null 2>&1; do sleep 0.2; done" || fail "no way out after it"
+}
+died() { kill -9 $(for p in "$@"; do pidof $P:$p; done); }
+
+ip link show tun0 >/dev/null 2>&1 || { echo "the app isn't connected"; exit 1; }
+for check in ${1:-nothing core holder vpn off both}; do
+  case $check in
+  nothing) leak 5 "nothing happens" 0 : ;;
+  core) leak 7 "the core killed" 0 'died core' ;;
+  holder) leak 8 "the holder killed" 0 'died holder' ;;
+  vpn) leak 7 "a new VPN, for the local network's sake" - "./thinkpol local-network -socket $API on >/dev/null"
+    ./thinkpol local-network -socket $API off >/dev/null ;;
+  off) leak 7 "a second without the VPN, as a control" - "./thinkpol disconnect -socket $API >/dev/null; sleep 1; ./thinkpol connect -socket $API >/dev/null" ;;
+  both) leak 15 "the core and the holder killed" - 'died core holder' ;;
+  esac
+done
+exit $FAILED
