@@ -163,7 +163,7 @@ export function Head({ look, onPress, children }: { look: Look; onPress?: () => 
 
 function linkLine(link: EntryNode['link']) {
   if (link === 'off') return undefined;
-  if (link === 'dialing') return { dot: 'dim', says: 'connecting…' } as const;
+  if (link === 'connecting') return { dot: 'dim', says: 'connecting…' } as const;
   if (link === 'unused') return { dot: 'dim', says: 'not used yet' } as const;
   if (link === 'rest') return { dot: 'green', says: 'at rest' } as const;
   if (link === 'down') return { dot: 'red', says: 'no answer' } as const;

@@ -72,7 +72,7 @@ export type EntryNode = {
   transports: api.EntryNodeTransportJson[];
   choice: api.TransportChoiceJson;
   /** Off: there is none to speak of, being not connected or turned off. */
-  link: 'off' | 'down' | 'dialing' | 'unused' | 'rest' | { up: string };
+  link: 'off' | 'down' | 'connecting' | 'unused' | 'rest' | { up: string };
 };
 
 export function choiceText({ off, order = [] }: api.TransportChoiceJson): string {
@@ -343,10 +343,10 @@ export class Model {
     const neighbor = status.dataPlane?.neighbors?.find(n => n.nodeId === nodeId);
     let link: EntryNode['link'] = 'down';
     if (!showsLink || choice.off) link = 'off';
-    else if (neighbor?.up) link = { up: linkText(neighbor) };
-    else if (neighbor?.dialing) link = 'dialing';
-    else if (neighbor?.neverUsed) link = 'unused';
-    else if (neighbor?.suspended) link = 'rest';
+    else if (neighbor?.state === 'NEIGHBOR_STATE_UP') link = { up: linkText(neighbor) };
+    else if (neighbor?.state === 'NEIGHBOR_STATE_CONNECTING') link = 'connecting';
+    else if (neighbor?.state === 'NEIGHBOR_STATE_NEVER_USED') link = 'unused';
+    else if (neighbor?.state === 'NEIGHBOR_STATE_SUSPENDED') link = 'rest';
     return { nodeId, name: name || nodeId, transports, choice, link };
   }
 }
@@ -388,7 +388,7 @@ function devices(status: api.StatusJson): Controls['devices'] {
   const { neighbors = [], peers = [] } = status.dataPlane ?? {};
   const isEntryNode = (id?: string) => status.entryNodes?.some(node => node.nodeId === id);
   return neighbors
-    .filter(n => n.up && !isEntryNode(n.nodeId))
+    .filter(n => n.state === 'NEIGHBOR_STATE_UP' && !isEntryNode(n.nodeId))
     .map(n => ({
       name: peers.find(peer => peer.nodeId === n.nodeId)?.name || n.nodeId || '',
       link: linkText(n),

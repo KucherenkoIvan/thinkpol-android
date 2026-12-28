@@ -5,7 +5,7 @@ type Neighbor = api.NeighborJson;
 
 const neighbor = (nodeId: string, transport: string, rtt: string): Neighbor => ({
   nodeId,
-  up: true,
+  state: 'NEIGHBOR_STATE_UP',
   rtt,
   links: [{ transport, active: true, up: true }],
 });
@@ -44,28 +44,27 @@ export const silent = (): api.StatusJson => ({
   ...connected(),
   health: down('no_link_up'),
   reach: { entryNodes: 2 },
-  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, up: false })) },
+  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, state: 'NEIGHBOR_STATE_DOWN' as const })) },
 });
 
 /** The screen has been off for a while: no link sends, and nothing is wrong. */
 export const resting = (): api.StatusJson => ({
   ...connected(),
-  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, up: false, suspended: true })) },
+  dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, state: 'NEIGHBOR_STATE_SUSPENDED' as const })) },
 });
 
 /** An entry node with a link in each state but up. */
 export const links = (): api.StatusJson => {
-  const states = {
-    'at rest': { suspended: true },
-    'dialed again': { suspended: true, dialing: true },
-    'dialed first': { dialing: true },
-    'never used': { neverUsed: true },
-    'no answer': { lastFailure: 'no_answer' },
+  const states: Record<string, api.NeighborStateJson> = {
+    'one that rests': 'NEIGHBOR_STATE_SUSPENDED',
+    'one being dialed': 'NEIGHBOR_STATE_CONNECTING',
+    'one never used': 'NEIGHBOR_STATE_NEVER_USED',
+    'one that failed': 'NEIGHBOR_STATE_DOWN',
   };
   return {
     ...connected(),
     entryNodes: Object.keys(states).map(name => entryNode(name, name, false)),
-    dataPlane: { neighbors: Object.entries(states).map(([nodeId, state]) => ({ nodeId, ...state })) },
+    dataPlane: { neighbors: Object.entries(states).map(([nodeId, state]) => ({ nodeId, state })) },
   };
 };
 
