@@ -15,8 +15,8 @@ export type Action = {
   request: object;
   /** What it makes of the controls, shown until it is answered. */
   shows: (controls: Controls) => void;
-  /** The entry node whose transports it picks. */
-  tries?: string;
+  /** It picks transports, which are dialed then. */
+  dials?: boolean;
 };
 
 export type Eye = 'open' | 'busy' | 'alarm' | 'wait' | 'shut';
@@ -71,8 +71,8 @@ export type EntryNode = {
   name: string;
   transports: api.EntryNodeTransportJson[];
   choice: api.TransportChoiceJson;
-  /** Off: there is none to speak of, being not connected, turned off or just picked. */
-  link: 'off' | 'down' | 'rest' | { up: string };
+  /** Off: there is none to speak of, being not connected or turned off. */
+  link: 'off' | 'down' | 'dialing' | 'unused' | 'rest' | { up: string };
 };
 
 export function choiceText({ off, order = [] }: api.TransportChoiceJson): string {
@@ -101,8 +101,8 @@ export class Model {
   /** What was tapped, until the first status after its answer: the agent may have kept what it refused. */
   private pending: Pending[] = [];
   private failure?: string;
-  /** The entry nodes whose transports were just picked, and when. */
-  private picks: { nodeId: string; since: number }[] = [];
+  /** When transports were last picked. */
+  private picked?: number;
   private upSince?: number;
   private firstAnswerDue = false;
   /** A link that was opened and waits for the form. */
@@ -122,12 +122,13 @@ export class Model {
     const moved = this.status !== undefined && this.status.spaceId !== status.spaceId;
     if (moved) this.failure = undefined;
     this.pending = this.pending.filter(({ answered }) => !answered && !moved);
-    this.picks = this.picks.filter(({ since }) => !lasted(since, now, FIRST_ANSWER) && !moved);
+    if (moved) this.picked = undefined;
     const wasUp = !this.status || (isRunning(this.status) && !moved);
     if (!isRunning(status)) this.upSince = undefined;
     else if (!wasUp) this.upSince = now;
-    this.firstAnswerDue =
-      this.picks.length > 0 || (this.upSince !== undefined && !lasted(this.upSince, now, FIRST_ANSWER));
+    this.firstAnswerDue = [this.picked, this.upSince].some(
+      since => since !== undefined && !lasted(since, now, FIRST_ANSWER),
+    );
     this.silentSince = now;
     this.isAway = false;
     this.status = status;
@@ -176,8 +177,7 @@ export class Model {
 
   done(pending: Pending, status: api.StatusJson, now: number) {
     pending.answered = true;
-    const nodeId = pending.action.tries;
-    if (nodeId) this.picks.push({ nodeId, since: now });
+    if (pending.action.dials) this.picked = now;
     this.heard(status, now);
   }
 
@@ -341,14 +341,12 @@ export class Model {
   private entryNode(status: api.StatusJson, node: api.EntryNodeJson, showsLink: boolean): EntryNode {
     const { nodeId = '', name, transports = [], choice = {} } = node;
     const neighbor = status.dataPlane?.neighbors?.find(n => n.nodeId === nodeId);
-    // The link over what was just picked may still be on its way up.
-    const triesPick =
-      this.picks.some(pick => pick.nodeId === nodeId) || this.pending.some(({ action }) => action.tries === nodeId);
     let link: EntryNode['link'] = 'down';
     if (!showsLink || choice.off) link = 'off';
     else if (neighbor?.up) link = { up: linkText(neighbor) };
+    else if (neighbor?.dialing) link = 'dialing';
+    else if (neighbor?.neverUsed) link = 'unused';
     else if (neighbor?.suspended) link = 'rest';
-    else if (triesPick) link = 'off';
     return { nodeId, name: name || nodeId, transports, choice, link };
   }
 }

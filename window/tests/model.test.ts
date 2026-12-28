@@ -33,7 +33,7 @@ const pick = (choice: api.TransportChoiceJson): Action => ({
   method: 'SetTransports',
   request: { nodeId: 'a1', choice },
   shows: c => (c.entryNodes[0]!.choice = choice),
-  tries: choice.off ? undefined : 'a1',
+  dials: !choice.off,
 });
 const progress = (state: api.JoinStateJson): api.JoinProgressJson => ({ state, joinCode: '417 702' });
 
@@ -182,33 +182,9 @@ test('a device shows only while there is an open link to it', () => {
   expect(devices(status)).toEqual([]);
 });
 
-test('picked transports that don’t answer are said to once they had their time', () => {
-  const status = connected();
-  status.dataPlane!.neighbors![0]!.up = false;
-  const model = hearing(connected());
-  const link = (seconds: number) => controls(model.look(at(seconds))).entryNodes[0]!.link;
-
-  let tap = model.begin(pick({ order: ['reality'] }));
-  model.heard(status, at(1));
-  expect(link(1)).toBe('off');
-  model.done(tap, status, at(1));
-  model.heard(status, at(9));
-  expect(link(9)).toBe('off');
-  model.heard(status, at(12));
-  expect(link(12)).toBe('down');
-
-  // A pick that was refused is not tried.
-  tap = model.begin(pick({ order: ['udp'] }));
-  model.refused(tap, refusal('unknown_transport'));
-  model.heard(status, at(13));
-  expect(link(13)).toBe('down');
-
-  // Picked once more, it is tried once more.
-  tap = model.begin(pick({ order: ['reality'] }));
-  model.done(tap, status, at(20));
-  expect(link(20)).toBe('off');
-  model.heard(connected(), at(21));
-  expect(link(21)).toEqual({ up: 'udp, 14 ms' });
+test('a link that is not up says why', () => {
+  const { entryNodes } = controls(look(SCENES.links!.status));
+  expect(entryNodes.map(node => node.link)).toEqual(['rest', 'dialing', 'dialing', 'unused', 'down']);
 });
 
 test('a pick for the only server is connecting before it is no answer', () => {

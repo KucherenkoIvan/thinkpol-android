@@ -5575,6 +5575,21 @@ export declare type Neighbor = Message<"thinkpol.localapi.v1.Neighbor"> & {
    * @generated from field: string last_failure = 13;
    */
   lastFailure: string;
+
+  /**
+   * Not up, and its first dial since the start, a change of its endpoints or its
+   * suspension is under way. After the suspension suspended is set too, until the dial ends.
+   *
+   * @generated from field: bool dialing = 14;
+   */
+  dialing: boolean;
+
+  /**
+   * Not up: the first packet for it will dial it.
+   *
+   * @generated from field: bool never_used = 15;
+   */
+  neverUsed: boolean;
 };
 
 /**
@@ -5653,6 +5668,21 @@ export declare type NeighborJson = {
    * @generated from field: string last_failure = 13;
    */
   lastFailure?: string;
+
+  /**
+   * Not up, and its first dial since the start, a change of its endpoints or its
+   * suspension is under way. After the suspension suspended is set too, until the dial ends.
+   *
+   * @generated from field: bool dialing = 14;
+   */
+  dialing?: boolean;
+
+  /**
+   * Not up: the first packet for it will dial it.
+   *
+   * @generated from field: bool never_used = 15;
+   */
+  neverUsed?: boolean;
 };
 
 /**

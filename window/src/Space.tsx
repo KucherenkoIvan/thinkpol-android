@@ -163,6 +163,8 @@ export function Head({ look, onPress, children }: { look: Look; onPress?: () => 
 
 function linkLine(link: EntryNode['link']) {
   if (link === 'off') return undefined;
+  if (link === 'dialing') return { dot: 'dim', says: 'connecting…' } as const;
+  if (link === 'unused') return { dot: 'dim', says: 'not used yet' } as const;
   if (link === 'rest') return { dot: 'green', says: 'at rest' } as const;
   if (link === 'down') return { dot: 'red', says: 'no answer' } as const;
   return { dot: 'green', says: link.up } as const;
@@ -202,7 +204,7 @@ function Transports({ node, lines, back, act }: SubPageProps & { node: EntryNode
       method: 'SetTransports',
       request: { nodeId, choice: picked },
       shows: ({ entryNodes }) => entryNodes.filter(n => n.nodeId === nodeId).forEach(n => (n.choice = picked)),
-      tries: picked.off ? undefined : nodeId,
+      dials: !picked.off,
     });
   return (
     <Page title={name} onBack={back} lines={lines}>

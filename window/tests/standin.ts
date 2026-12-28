@@ -53,6 +53,22 @@ export const resting = (): api.StatusJson => ({
   dataPlane: { neighbors: connected().dataPlane!.neighbors!.map(n => ({ ...n, up: false, suspended: true })) },
 });
 
+/** An entry node with a link in each state but up. */
+export const links = (): api.StatusJson => {
+  const states = {
+    'at rest': { suspended: true },
+    'dialed again': { suspended: true, dialing: true },
+    'dialed first': { dialing: true },
+    'never used': { neverUsed: true },
+    'no answer': { lastFailure: 'no_answer' },
+  };
+  return {
+    ...connected(),
+    entryNodes: Object.keys(states).map(name => entryNode(name, name, false)),
+    dataPlane: { neighbors: Object.entries(states).map(([nodeId, state]) => ({ nodeId, ...state })) },
+  };
+};
+
 type Scene = { status: api.StatusJson; join?: api.JoinProgressJson };
 const joining = (state: api.JoinStateJson, problem = 'joining'): Scene => ({
   status: noSpace(problem),
@@ -66,6 +82,7 @@ export const SCENES: Record<string, Scene> = {
   connecting: { status: { ...connected(), connection: 'CONNECTION_STATE_STARTING' } },
   'no server answers': { status: silent() },
   'at rest': { status: resting() },
+  links: { status: links() },
   lan: { status: { ...connected(), mode: 'MODE_LAN', exit: '' } },
   'no space': { status: noSpace('no_space') },
   reaching: { ...joining('JOIN_STATE_CONNECTING'), join: { state: 'JOIN_STATE_CONNECTING' } },
