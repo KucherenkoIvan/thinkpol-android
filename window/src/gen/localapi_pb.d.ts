@@ -5749,7 +5749,7 @@ export declare type Link = Message<"thinkpol.localapi.v1.Link"> & {
   /**
    * The shortest round trip of its latest few seconds of samples, zero
    * before one: tens of seconds old on an idle link. rtt is the probes'
-   * smoothed one, which a link busy both ways doesn't send.
+   * smoothed one, or a refresh's own; a link busy both ways sends none by itself.
    *
    * @generated from field: google.protobuf.Duration min_rtt = 17;
    */
@@ -5876,7 +5876,7 @@ export declare type LinkJson = {
   /**
    * The shortest round trip of its latest few seconds of samples, zero
    * before one: tens of seconds old on an idle link. rtt is the probes'
-   * smoothed one, which a link busy both ways doesn't send.
+   * smoothed one, or a refresh's own; a link busy both ways sends none by itself.
    *
    * @generated from field: google.protobuf.Duration min_rtt = 17;
    */
@@ -6638,7 +6638,8 @@ export declare const LocalService: GenService<{
    * failed is dialed without its wait, and one at rest is woken, where this end dials it.
    * It returns once each has answered or failed, after 10 s at the latest. A call while one
    * is under way, or within 2 s of its end, asks nothing new. A device that is disconnected
-   * or in no space does nothing. FAILED_PRECONDITION "closed_off" on a node that runs closed
+   * or in no space does nothing. A direct link's ways that failed lately keep their wait,
+   * which spares the other device. FAILED_PRECONDITION "closed_off" on a node that runs closed
    * off.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.Refresh
