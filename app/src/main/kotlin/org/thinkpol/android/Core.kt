@@ -1,7 +1,11 @@
 package org.thinkpol.android
 
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -9,6 +13,8 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.RemoteException
 import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -53,8 +59,17 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
         started = true
     }
 
+    /** A VPN isn't for an app of its list that is installed after it was made: the next core has one made that is. */
+    private val installed = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val isUpdate = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            if (!isUpdate && intent.data?.schemeSpecificPart in synchronized(lock) { apps(vpn) }) Process.killProcess(Process.myPid())
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        registerReceiver(installed, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") })
         // Not filesDir, which others may pass through; and dataDir is behind a symlink.
         val dir = File(dataDir.canonicalFile, "agent")
         dir.mkdir()
@@ -66,7 +81,10 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
     }
 
     /** There is no VPN, and no window is bound. The process ends as the agent has. */
-    override fun onDestroy() = agent.stop()
+    override fun onDestroy() {
+        unregisterReceiver(installed)
+        agent.stop()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_NOT_STICKY
 
@@ -109,6 +127,13 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
         }
         try { h?.takeDown() } catch (_: RemoteException) { /* and its VPN with it */ }
         main.postDelayed(idle, IDLE_MS)
+    }
+
+    /** Android tells a VPN's app whose a socket is only where the VPN is for that app. */
+    override fun covers(protocol: Long, from: ByteArray, fromPort: Long, to: ByteArray, toPort: Long): Boolean {
+        fun end(address: ByteArray, port: Long) = InetSocketAddress(InetAddress.getByAddress(address), port.toInt())
+        val uid = getSystemService(ConnectivityManager::class.java).getConnectionOwnerUid(protocol.toInt(), end(from, fromPort), end(to, toPort))
+        return uid != Process.INVALID_UID
     }
 
     private fun gone(h: IHolder) = synchronized(lock) { if (holder === h) holder = null }

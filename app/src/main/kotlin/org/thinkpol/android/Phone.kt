@@ -6,6 +6,8 @@ import android.net.VpnService
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.Arguments
+import kotlin.concurrent.thread
 import org.thinkpol.window.NativePhoneSpec
 
 /** What the window asks Android itself. */
@@ -30,6 +32,20 @@ class Phone(context: ReactApplicationContext) : NativePhoneSpec(context), Activi
         asked?.resolve(false)
         asked = promise
         activity.startActivityForResult(question, VPN)
+    }
+
+    /** Those of the system that the member can't open are there without a name. */
+    override fun installedApps(promise: Promise) {
+        thread {
+            val phone = reactApplicationContext.packageManager
+            val opened = phone.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
+            val all = Arguments.createArray()
+            for (app in phone.getInstalledApplications(0)) if (app.packageName != reactApplicationContext.packageName) all.pushMap(Arguments.createMap().apply {
+                putString("app", app.packageName)
+                putString("name", if (app.packageName in opened) app.loadLabel(phone).toString() else "")
+            })
+            promise.resolve(all)
+        }
     }
 
     override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {

@@ -184,6 +184,8 @@ export class Standin {
     if (method === 'SetMode') status.mode = asked.mode;
     if (method === 'SetExit') status.exit = asked.exit;
     if (method === 'SetSplitTunnel') status.splitTunnel = asked.splitTunnel;
+    if (method === 'SetApps') Object.assign(status, { apps: asked.apps, sources: { apps: 'member' } });
+    if (method === 'SetConnectOnBoot') status.connectOnBoot = asked.on;
     if (method === 'SetAddressRules') status.addressRules = asked.rules;
     if (method === 'SetTransports') status.entryNodes!.find(n => n.nodeId === asked.nodeId)!.choice = asked.choice;
   }

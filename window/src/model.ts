@@ -44,6 +44,11 @@ export type Controls = {
   exit: string;
   splitTunnel: string;
   rules: api.AddressRuleJson[];
+  /** The only ones that use the tunnel, by package name; none is every app. */
+  apps: string[];
+  /** The space’s, until the member picks. */
+  areAppsOfSpace: boolean;
+  connectOnBoot: boolean;
   entryNodes: EntryNode[];
   /** Other devices with an open link to this one. */
   devices: { name: string; link: string }[];
@@ -273,6 +278,9 @@ export class Model {
       exit: status.exit ?? '',
       splitTunnel: status.splitTunnel ?? '',
       rules: status.addressRules ?? [],
+      apps: status.apps ?? [],
+      areAppsOfSpace: status.sources?.apps === 'space',
+      connectOnBoot: status.connectOnBoot ?? false,
       entryNodes: (status.entryNodes ?? []).map(node => this.entryNode(status, node, showsLinks)),
       devices: showsLinks ? devices(status) : [],
     };

@@ -5,7 +5,15 @@ import { App } from '../src/App';
 import { SCENES, Standin } from './standin';
 
 let mockAgent: Standin;
-const mockPhone = { askForVpn: jest.fn(async () => true) };
+const mockPhone = {
+  askForVpn: jest.fn(async () => true),
+  installedApps: async () => [
+    { app: 'org.example.mail', name: 'Mail' },
+    { app: 'org.example.bank', name: 'Bank' },
+    { app: 'org.example.part', name: '' },
+    { app: 'com.google.android.gms', name: 'Google Play services' },
+  ],
+};
 jest.mock('../src/NativeAgent', () => ({
   __esModule: true,
   get default() {
@@ -138,6 +146,10 @@ test('every choice of the main screen reaches the agent and is shown', async () 
   await press('Tunnel');
   expect(lastCall()).toEqual(['SetMode', { mode: 'MODE_TUNNEL' }]);
 
+  await press('Connect at start');
+  expect(lastCall()).toEqual(['SetConnectOnBoot', { on: true }]);
+  expect(isChecked('Connect at start')).toBe(true);
+
   await press('Always-on VPN');
   expect(Linking.sendIntent).toHaveBeenCalledWith('android.net.vpn.SETTINGS');
 });
@@ -202,6 +214,34 @@ test('addresses are added, changed and removed; a refused one is back in the fie
   expect(texts()).toContain('This phone');
   expect(texts()).not.toContain('Not an address');
   expect(goBack).toEqual([]);
+});
+
+test('the space’s apps are ticked until the member picks', async () => {
+  await show('connected');
+  Object.assign(mockAgent.status, {
+    apps: ['org.example.mail', 'org.example.gone', 'org.example.part'],
+    sources: { apps: 'space' },
+  });
+  await settle(() => mockAgent.tell());
+  const picked = () => mockAgent.calls.at(-1);
+  const rows = () => pressables().map(says);
+  expect(texts()).toContain('3');
+  await press('Apps');
+  const order = ['Back', 'All', 'Mail', 'org.example.gone', 'org.example.part', 'Bank'];
+  expect(rows()).toEqual(order);
+  expect(order.slice(1).map(isChecked)).toEqual([false, true, true, true, false]);
+  expect(texts()).toContain('Picked by the space');
+  expect(texts().filter(text => text === 'not on this phone')).toHaveLength(1);
+
+  await press('org.example.gone');
+  expect(picked()).toEqual(['SetApps', { apps: ['org.example.mail', 'org.example.part'] }]);
+  expect(texts()).not.toContain('Picked by the space');
+  await press('Bank');
+  expect(picked()).toEqual(['SetApps', { apps: ['org.example.bank', 'org.example.mail', 'org.example.part'] }]);
+  expect(rows()).toEqual(order);
+  await press('All');
+  expect(picked()).toEqual(['SetApps', { apps: [] }]);
+  expect(isChecked('All') && !isChecked('Mail')).toBe(true);
 });
 
 test('without an exit there is only LAN to pick', async () => {

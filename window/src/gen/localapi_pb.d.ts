@@ -1256,6 +1256,62 @@ export declare type SetAddressRulesResponseJson = {
 export declare const SetAddressRulesResponseSchema: GenMessage<SetAddressRulesResponse, {jsonType: SetAddressRulesResponseJson}>;
 
 /**
+ * @generated from message thinkpol.localapi.v1.SetAppsRequest
+ */
+export declare type SetAppsRequest = Message<"thinkpol.localapi.v1.SetAppsRequest"> & {
+  /**
+   * Package names.
+   *
+   * @generated from field: repeated string apps = 1;
+   */
+  apps: string[];
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.SetAppsRequest
+ */
+export declare type SetAppsRequestJson = {
+  /**
+   * Package names.
+   *
+   * @generated from field: repeated string apps = 1;
+   */
+  apps?: string[];
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.SetAppsRequest.
+ * Use `create(SetAppsRequestSchema)` to create a new message.
+ */
+export declare const SetAppsRequestSchema: GenMessage<SetAppsRequest, {jsonType: SetAppsRequestJson}>;
+
+/**
+ * @generated from message thinkpol.localapi.v1.SetAppsResponse
+ */
+export declare type SetAppsResponse = Message<"thinkpol.localapi.v1.SetAppsResponse"> & {
+  /**
+   * @generated from field: thinkpol.localapi.v1.Status status = 1;
+   */
+  status?: Status | undefined;
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.SetAppsResponse
+ */
+export declare type SetAppsResponseJson = {
+  /**
+   * @generated from field: thinkpol.localapi.v1.Status status = 1;
+   */
+  status?: StatusJson;
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.SetAppsResponse.
+ * Use `create(SetAppsResponseSchema)` to create a new message.
+ */
+export declare const SetAppsResponseSchema: GenMessage<SetAppsResponse, {jsonType: SetAppsResponseJson}>;
+
+/**
  * @generated from message thinkpol.localapi.v1.QuitRequest
  */
 export declare type QuitRequest = Message<"thinkpol.localapi.v1.QuitRequest"> & {
@@ -3983,6 +4039,14 @@ export declare type Status = Message<"thinkpol.localapi.v1.Status"> & {
    * @generated from field: map<string, string> sources = 33;
    */
   sources: { [key: string]: string };
+
+  /**
+   * The apps of a phone that use the tunnel, by package name, on the phone or not;
+   * empty: every app. Their source is "apps", which a computer doesn't have.
+   *
+   * @generated from field: repeated string apps = 34;
+   */
+  apps: string[];
 };
 
 /**
@@ -4213,6 +4277,14 @@ export declare type StatusJson = {
    * @generated from field: map<string, string> sources = 33;
    */
   sources?: { [key: string]: string };
+
+  /**
+   * The apps of a phone that use the tunnel, by package name, on the phone or not;
+   * empty: every app. Their source is "apps", which a computer doesn't have.
+   *
+   * @generated from field: repeated string apps = 34;
+   */
+  apps?: string[];
 };
 
 /**
@@ -6442,6 +6514,18 @@ export declare const LocalService: GenService<{
     methodKind: "unary";
     input: typeof SetAddressRulesRequestSchema;
     output: typeof SetAddressRulesResponseSchema;
+  },
+  /**
+   * SetApps sets which apps of a phone use the tunnel; none is every app. Stored and in
+   * effect as SetSplitTunnel. INVALID_ARGUMENT "bad_app" for what is no package name;
+   * FAILED_PRECONDITION "apps_unsupported" on a computer.
+   *
+   * @generated from rpc thinkpol.localapi.v1.LocalService.SetApps
+   */
+  setApps: {
+    methodKind: "unary";
+    input: typeof SetAppsRequestSchema;
+    output: typeof SetAppsResponseSchema;
   },
   /**
    * Quit turns the kill switch off, takes the data plane down and ends the
