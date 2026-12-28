@@ -31,10 +31,13 @@ class Keep : Service() {
     private companion object { const val CHANNEL = "vpn" }
 }
 
-/** An update ends the app's processes, the VPN with them. */
-class Updated : BroadcastReceiver() {
+/**
+ * After the phone has started, and after an update, which ends the app's processes and the VPN
+ * with them. The agent then decides whether it connects, and lets the holder go if not.
+ */
+class Began : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && VpnService.prepare(context) == null)
+        if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED) && VpnService.prepare(context) == null)
             context.startForegroundService(Intent(context, Keep::class.java))
     }
 }

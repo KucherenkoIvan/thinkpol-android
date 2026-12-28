@@ -51,7 +51,8 @@ class Vpn : VpnService() {
             tun!!.dup()
         }
 
-        override fun takeDown() { main.post { stop() } }
+        /** Done when it returns: the core may ask for the next VPN right after. */
+        override fun takeDown() = stop()
     }
 
     private val connection = object : ServiceConnection {
@@ -153,6 +154,8 @@ class Vpn : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Always-on VPN starts this one alone.
         if (intent?.action == SERVICE_INTERFACE) startForegroundService(Intent(this, Keep::class.java))
+        // Android may keep this one after stop(), when the core has already let go of it.
+        try { core?.attach(holder) } catch (_: RemoteException) { /* onServiceDisconnected comes */ }
         return START_NOT_STICKY
     }
 

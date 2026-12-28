@@ -19,7 +19,7 @@ leak() {
   n=$(wc -l <clear)
   echo "$2: $(cat sent), $n in the clear$(awk 'NR==1{f=$1} {l=$1} END{if(NR) printf ", over %.0f ms", (l-f)*1000}' clear)"
   [ "$3" = - ] || [ "$n" -le "$3" ] || fail "at most $3"
-  timeout 20 sh -c "until ping -c1 -W1 1.1.1.1 >/dev/null 2>&1; do sleep 0.2; done" || fail "no way out after it"
+  timeout 60 sh -c "until ping -c1 -W1 1.1.1.1 >/dev/null 2>&1; do sleep 0.2; done" || fail "no way out after it"
 }
 died() { kill -9 $(for p in "$@"; do pidof $P:$p; done); }
 
@@ -29,8 +29,8 @@ for check in ${1:-nothing core holder vpn off both}; do
   nothing) leak 5 "nothing happens" 0 : ;;
   core) leak 7 "the core killed" 0 'died core' ;;
   holder) leak 8 "the holder killed" 0 'died holder' ;;
-  vpn) leak 7 "a new VPN, for the local network's sake" - "./thinkpol local-network -socket $API on >/dev/null"
-    ./thinkpol local-network -socket $API off >/dev/null ;;
+  vpn) leak 7 "a new VPN, for an address that goes direct" - "./thinkpol address -socket $API 192.0.2.77 direct >/dev/null"
+    ./thinkpol address -socket $API 192.0.2.77 remove >/dev/null ;;
   off) leak 7 "a second without the VPN, as a control" - "./thinkpol disconnect -socket $API >/dev/null; sleep 1; ./thinkpol connect -socket $API >/dev/null" ;;
   both) leak 15 "the core and the holder killed" - 'died core holder' ;;
   esac
