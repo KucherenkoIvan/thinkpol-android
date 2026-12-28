@@ -305,8 +305,8 @@ function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
         ref: list,
         data: rows,
         keyExtractor: ({ app }) => app,
-        renderItem: ({ item: { app, name, first, last } }) => (
-          <Slice first={first} last={last}>
+        renderItem: ({ index, item: { app, name, first, last } }) => (
+          <Slice first={first} last={last} apart={first && (index > 0 || !wanted)}>
             <Choice
               label={name || app}
               picture={ICONS + app + ICON_SIZE}

@@ -187,13 +187,21 @@ export function Card({ children }: { children: ReactNode }) {
   );
 }
 
-type SliceProps = { first: boolean; last: boolean; children: ReactNode };
+type SliceProps = { first: boolean; last: boolean; /** From what is over it. */ apart: boolean; children: ReactNode };
 
 /** One row of a card in a list. */
-export function Slice({ first, last, children }: SliceProps) {
+export function Slice({ first, last, apart, children }: SliceProps) {
   const colors = useColors();
   return (
-    <View style={[styles.slice, first && styles.sliceFirst, last && styles.sliceLast, { backgroundColor: colors.card }]}>
+    <View
+      style={[
+        styles.slice,
+        { backgroundColor: colors.card },
+        first && styles.sliceFirst,
+        last && styles.sliceLast,
+        apart && styles.apart,
+      ]}
+    >
       {!first && <View style={[styles.line, { backgroundColor: colors.line }]} />}
       {children}
     </View>
@@ -455,7 +463,8 @@ const styles = StyleSheet.create({
   heading: { paddingHorizontal: 6, marginBottom: -8 },
   card: { borderRadius: 20, overflow: 'hidden' },
   slice: { overflow: 'hidden' },
-  sliceFirst: { marginTop: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  apart: { marginTop: 16 },
+  sliceFirst: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   sliceLast: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   line: { height: StyleSheet.hairlineWidth },
   row: {
@@ -489,5 +498,5 @@ const styles = StyleSheet.create({
   // On the border, and as far into the field as its text is large.
   fieldLabel: { alignSelf: 'flex-start', marginTop: -9, marginLeft: 12, paddingHorizontal: 4 },
   typed: { flexDirection: 'row', alignItems: 'center' },
-  input: { flex: 1, fontSize: 16, minHeight: 46, paddingHorizontal: 16, paddingTop: 2 },
+  input: { flex: 1, fontSize: 16, minHeight: 48, paddingHorizontal: 16, paddingTop: 2 },
 });
