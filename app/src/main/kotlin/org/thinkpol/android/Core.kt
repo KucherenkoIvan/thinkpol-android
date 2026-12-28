@@ -2,13 +2,15 @@ package org.thinkpol.android
 
 import android.app.Service
 import android.content.Intent
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.RemoteException
-import android.util.Log
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import org.thinkpol.agent.mobile.Mobile
 import org.thinkpol.agent.mobile.Sink
@@ -22,9 +24,13 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
     private companion object {
         /** Longer than Android takes to start a killed holder again, the second time in a minute too. */
         const val HOLDER_WAIT_MS = 60_000L
+        /** Longer than a VPN that is made anew is away. */
+        const val IDLE_MS = 10_000L
     }
 
     private lateinit var agent: org.thinkpol.agent.mobile.Core
+    /** In their order, while the binder's own thread goes on: the agent may have to end something first. */
+    private val networks = Executors.newSingleThreadExecutor()
     private val streams = ConcurrentHashMap<IBinder, Stream>()
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") // for its wait
@@ -35,6 +41,18 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
     /** Whether the agent wants a VPN; null until it says. */
     private var wanted: Boolean? = null
 
+    private val main = Handler(Looper.getMainLooper())
+    private var started = false
+    private val idle = Runnable { synchronized(lock) { if (wanted == false) { started = false; stopSelf() } } }
+
+    /** While a VPN is wanted this runs unbound: a holder that dies is the only one bound, with the window closed. */
+    private fun keep() = synchronized(lock) {
+        wanted = true
+        main.removeCallbacks(idle)
+        if (!started) startService(Intent(this, Core::class.java))
+        started = true
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Not filesDir, which others may pass through; and dataDir is behind a symlink.
@@ -42,13 +60,15 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
         dir.mkdir()
         agent = Mobile.newCore(dir.path, BuildConfig.VERSION_NAME, this)
         thread(name = "agent") {
-            try { agent.run() } catch (e: Exception) { Log.e("agent", "the core ends: ${e.message}") }
+            try { agent.run() } catch (_: Exception) { /* it has logged why */ }
             Process.killProcess(Process.myPid())
         }
     }
 
-    /** Nobody is bound: there is no VPN, and no window. The process ends as the agent has. */
+    /** There is no VPN, and no window is bound. The process ends as the agent has. */
     override fun onDestroy() = agent.stop()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_NOT_STICKY
 
     override fun setUp(vpn: String): Long {
         val end = System.nanoTime() + HOLDER_WAIT_MS * 1_000_000
@@ -70,7 +90,7 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
 
     private fun awaitHolder(end: Long): IHolder = synchronized(lock) {
         if (holder == null && wanted != true) startForegroundService(Intent(this, Keep::class.java))
-        wanted = true
+        keep()
         while (holder == null) {
             val left = (end - System.nanoTime()) / 1_000_000
             check(left > 0) { "the app's holder didn't start" }
@@ -88,6 +108,7 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
             holder.also { holder = null }
         }
         try { h?.takeDown() } catch (_: RemoteException) { /* and its VPN with it */ }
+        main.postDelayed(idle, IDLE_MS)
     }
 
     private fun gone(h: IHolder) = synchronized(lock) { if (holder === h) holder = null }
@@ -133,7 +154,15 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
             if (unwanted) h.takeDown() else h.asBinder().linkToDeath({ gone(h) }, 0)
         }
 
-        override fun network(address: String, gateway: String, resolvers: String) = agent.setNetwork(address, gateway, resolvers)
+        override fun network(name: String, address: String, gateway: String, resolvers: String) =
+            networks.execute { agent.setNetwork(name, address, gateway, resolvers) }
+
+        override fun rest(resting: Boolean, may: IReply) {
+            thread {
+                agent.rest(resting)
+                try { may.end("") } catch (_: RemoteException) { }
+            }
+        }
     }
 
     override fun onBind(intent: Intent) = binder

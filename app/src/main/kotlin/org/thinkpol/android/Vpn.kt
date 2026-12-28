@@ -1,8 +1,11 @@
 package org.thinkpol.android
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -16,9 +19,11 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.RemoteException
 import android.os.SystemClock
 import java.net.Inet4Address
+import java.net.Inet6Address
 import java.net.InetAddress
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,14 +38,18 @@ class Vpn : VpnService() {
         const val GOOGLE_PUSH = "com.google.android.gms"
         const val SHORT_LIFE_MS = 5_000L
         const val LONGEST_WAIT_MS = 30_000L
+        /** Android doesn't say when a process it was only just starting has died, nor start it again. */
+        const val LATEST_START_MS = 15_000L
+        /** In case the core dies meanwhile: it has a minute at most. */
+        const val AWAKE_MS = 65_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
     private var core: ICore? = null
     private var tun: ParcelFileDescriptor? = null
     private var vpn = ""
-    /** The phone's address, gateway and resolvers, once Android has said them. */
-    private var network: Triple<String, String, String>? = null
+    /** Tells a core of the phone's network, once Android has said it. */
+    private var network: ((ICore) -> Unit)? = null
     private var bound = false
     private var boundAt = 0L
     private var wait = 0L
@@ -48,6 +57,7 @@ class Vpn : VpnService() {
     private val holder = object : IHolder.Stub() {
         override fun setUp(vpn: String): ParcelFileDescriptor = synchronized(this@Vpn) {
             if (tun == null || vpn != this@Vpn.vpn) establish(vpn)
+            Keep.say(this@Vpn, R.string.running)
             tun!!.dup()
         }
 
@@ -59,14 +69,17 @@ class Vpn : VpnService() {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             val c = ICore.Stub.asInterface(service)
             core = c
+            main.removeCallbacks(late)
             try {
                 synchronized(this@Vpn) {
                     // The VPN there was before this process: another one in its place would
                     // let some traffic out.
                     if (tun == null) c.tun()?.let { tun = it; vpn = c.vpn() }
                 }
-                network?.let { (address, gateway, resolvers) -> c.network(address, gateway, resolvers) }
+                // First: a call that the core still answers may be waiting for a holder.
                 c.attach(holder)
+                network?.invoke(c)
+                if (!getSystemService(PowerManager::class.java).isInteractive) rest(true)
             } catch (_: RemoteException) { /* onServiceDisconnected comes */ }
         }
 
@@ -74,17 +87,22 @@ class Vpn : VpnService() {
         override fun onBindingDied(name: ComponentName) = again()
     }
 
+    private val late = Runnable { again() }
+
     /** Starts another core at once, unlike Android itself, but not one that ends at once over and over. */
     private fun again() {
         core = null
+        main.removeCallbacks(late)
         unbind()
         wait = if (SystemClock.elapsedRealtime() - boundAt > SHORT_LIFE_MS) 0 else (wait * 2).coerceIn(200, LONGEST_WAIT_MS)
+        if (wait > 0) Keep.say(this, R.string.failing)
         main.postDelayed(::bind, wait)
     }
 
     private fun bind() {
         if (bound) return
         boundAt = SystemClock.elapsedRealtime()
+        main.postDelayed(late, LATEST_START_MS)
         bound = bindService(Intent(this, Core::class.java), connection, BIND_AUTO_CREATE or BIND_IMPORTANT)
     }
 
@@ -105,7 +123,9 @@ class Vpn : VpnService() {
         for (app in listOf(packageName, GOOGLE_PUSH)) try {
             b.addDisallowedApplication(app)
         } catch (_: PackageManager.NameNotFoundException) { /* not on this phone */ }
-        val made = b.establish()
+        // After a start of the phone it's allowed only once asked. Another app's VPN ends by
+        // this, so not before the agent wants one.
+        val made = if (tun == null && prepare(this) != null) null else b.establish()
         if (made == null) {
             main.post { stop() }
             throw IllegalStateException("Android gives this app no VPN")
@@ -131,16 +151,37 @@ class Vpn : VpnService() {
         override fun onLinkPropertiesChanged(n: Network, p: LinkProperties) {
             val own = p.linkAddresses.firstOrNull { it.address is Inet4Address }
             val gateway = p.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
-            tell(if (own == null) "" else "${own.address.hostAddress}/${own.prefixLength}", gateway?.hostAddress ?: "",
-                p.dnsServers.joinToString(" ") { it.hostAddress!!.substringBefore('%') })
+            tell(n.toString(), if (own == null) "" else "${own.address.hostAddress}/${own.prefixLength}", gateway?.hostAddress ?: "",
+                p.dnsServers.joinToString(" ") { if (it is Inet6Address && it.scopeId != 0) it.hostAddress!!.substringBefore('%') + "%${it.scopeId}" else it.hostAddress!! })
         }
 
-        override fun onLost(n: Network) = tell("", "", "")
+        override fun onLost(n: Network) = tell("", "", "", "")
 
-        private fun tell(address: String, gateway: String, resolvers: String) {
-            network = Triple(address, gateway, resolvers)
-            try { core?.network(address, gateway, resolvers) } catch (_: RemoteException) { }
+        private fun tell(name: String, address: String, gateway: String, resolvers: String) {
+            val now = { c: ICore -> c.network(name, address, gateway, resolvers) }
+            network = now
+            try { core?.let(now) } catch (_: RemoteException) { }
         }
+    }
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = rest(intent.action == Intent.ACTION_SCREEN_OFF)
+    }
+
+    /** Keeps the phone awake until its links are suspended: one that it falls asleep with is lost to it. */
+    private val awake by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "thinkpol:rest").apply { setReferenceCounted(false) }
+    }
+    private var rests: IBinder? = null
+
+    private fun rest(resting: Boolean) {
+        val may = object : IReply.Stub() {
+            override fun next(message: String) {}
+            override fun end(error: String) { main.post { if (rests === this) awake.release() } }
+        }
+        rests = may
+        if (resting) awake.acquire(AWAKE_MS) else awake.release()
+        try { core?.rest(resting, may) } catch (_: RemoteException) { }
     }
 
     override fun onCreate() {
@@ -148,6 +189,7 @@ class Vpn : VpnService() {
         getSystemService(ConnectivityManager::class.java).registerBestMatchingNetworkCallback(
             NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), networks, main)
+        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) })
         bind()
     }
 
@@ -182,6 +224,8 @@ class Vpn : VpnService() {
         main.removeCallbacksAndMessages(null)
         unbind()
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networks)
+        unregisterReceiver(screen)
+        awake.release()
         super.onDestroy()
     }
 }

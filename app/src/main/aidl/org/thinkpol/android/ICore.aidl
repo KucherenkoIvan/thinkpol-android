@@ -16,6 +16,8 @@ interface ICore {
     String vpn();
     ParcelFileDescriptor tun();
     oneway void attach(IHolder holder);
-    /** The phone's network without the VPN; empty for none. */
-    oneway void network(String address, String gateway, String resolvers);
+    /** The phone's network without the VPN, by Android's name for it; empty for none. */
+    oneway void network(String name, String address, String gateway, String resolvers);
+    /** Whether the phone rests, its screen off. If so, `may` ends once it may sleep. */
+    oneway void rest(boolean resting, IReply may);
 }

@@ -9,7 +9,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.net.VpnService
 
 /**
  * Keeps the holder's process: the notification that Android asks for, and a service that it
@@ -21,14 +20,23 @@ class Keep : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
-        val window = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        startForeground(1, Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.vpn).setContentTitle(getString(R.string.running))
-            .setContentIntent(window).setOngoing(true).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startForeground(ID, notification(this, R.string.running), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         startService(Intent(this, Vpn::class.java))
         return START_STICKY
     }
 
-    private companion object { const val CHANNEL = "vpn" }
+    companion object {
+        private const val CHANNEL = "vpn"
+        private const val ID = 1
+
+        fun say(context: Context, text: Int) =
+            context.getSystemService(NotificationManager::class.java).notify(ID, notification(context, text))
+
+        private fun notification(context: Context, text: Int) = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.vpn).setContentTitle(context.getString(text)).setOngoing(true)
+            .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .build()
+    }
 }
 
 /**
@@ -37,7 +45,7 @@ class Keep : Service() {
  */
 class Began : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED) && VpnService.prepare(context) == null)
+        if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED))
             context.startForegroundService(Intent(context, Keep::class.java))
     }
 }
