@@ -1,0 +1,239 @@
+import type { ReactNode } from 'react';
+import { useCallback, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+import type * as api from './gen/localapi_pb';
+import type { Action, Controls, EntryNode, Look } from './model';
+import { choiceText, tapped } from './model';
+import { Button, Card, Choice, Field, IconButton, Page, Row, Says, Segments, Switch, Tile, Title } from './parts';
+
+/** The split tunnels by the agent's names, and as the app calls them. */
+const SPLIT_TUNNELS = [
+  ['space', 'Space’s rules'],
+  ['off', 'Everything'],
+  ['domestic-direct', 'All but domestic'],
+];
+const RULE_ACTIONS: { value: api.AddressActionJson; label: string }[] = [
+  { value: 'ADDRESS_ACTION_DIRECT', label: 'Direct' },
+  { value: 'ADDRESS_ACTION_TUNNEL', label: 'Tunnel' },
+  { value: 'ADDRESS_ACTION_BLOCK', label: 'Blocked' },
+];
+
+type Act = (action: Action) => Promise<boolean>;
+type SpaceProps = { look: Look; controls: Controls; alwaysOn?: boolean; act: Act };
+/** A page over the main one; an entry node's transports by its id. */
+type Open = 'exit' | 'split tunnel' | 'addresses' | { nodeId: string };
+
+export function Space({ look, controls, alwaysOn, act }: SpaceProps) {
+  const [open, setOpen] = useState<Open>();
+  const back = useCallback(() => setOpen(undefined), []);
+  const refusal = look.failure ? [look.failure] : [];
+  const page = { lines: refusal, back };
+  if (open === 'exit') {
+    const pick = (name: string) => act({ method: 'SetExit', request: { exit: name }, shows: c => (c.exit = name) });
+    const options = controls.exits.map(name => [name, name]);
+    return <Picker {...page} title="Exit" options={options} picked={controls.exit} onPick={pick} />;
+  }
+  if (open === 'split tunnel') {
+    const pick = (splitTunnel: string) =>
+      act({ method: 'SetSplitTunnel', request: { splitTunnel }, shows: c => (c.splitTunnel = splitTunnel) });
+    const title = 'Through the tunnel';
+    return <Picker {...page} title={title} options={SPLIT_TUNNELS} picked={controls.splitTunnel} onPick={pick} />;
+  }
+  if (open === 'addresses') return <Addresses {...page} rules={controls.rules} act={act} />;
+  const node = open && controls.entryNodes.find(n => n.nodeId === open.nodeId);
+  if (node) return <Transports {...page} node={node} act={act} />;
+
+  const { lan, exits, exit, rules, entryNodes, devices } = controls;
+  const splitTunnel = SPLIT_TUNNELS.find(([name]) => name === controls.splitTunnel)?.[1] ?? '';
+  const toggle = (on: boolean) =>
+    act({ method: on ? 'Connect' : 'Disconnect', request: {}, shows: c => (c.on = on) });
+  const head = (
+    <Head look={look}>
+      <Switch label="Connected" on={controls.on} onChange={toggle} />
+    </Head>
+  );
+  return (
+    <Page head={head} lines={[...refusal, ...look.lines]}>
+      <Card>
+        <Row label="Mode">
+          <Segments
+            // Without an exit there is only LAN to pick.
+            options={[
+              { value: 'MODE_TUNNEL', label: 'Tunnel', off: lan && exits.length === 0 },
+              { value: 'MODE_LAN', label: 'LAN' },
+            ]}
+            picked={lan ? 'MODE_LAN' : 'MODE_TUNNEL'}
+            onPick={mode =>
+              act({ method: 'SetMode', request: { mode }, shows: c => (c.lan = mode === 'MODE_LAN') })
+            }
+          />
+        </Row>
+        <Row label="Exit" value={exit || 'None'} off={lan || exits.length === 0} onPress={() => setOpen('exit')} />
+      </Card>
+      <Title>Split tunnel</Title>
+      <Card>
+        <Row label="Through the tunnel" value={splitTunnel} off={lan} onPress={() => setOpen('split tunnel')} />
+        <Row label="Addresses" value={String(rules.length || 'None')} off={lan} onPress={() => setOpen('addresses')} />
+      </Card>
+      {entryNodes.length + devices.length > 0 && <Title>Connections</Title>}
+      {entryNodes.length + devices.length > 0 && (
+        <Card>
+          {entryNodes.map(({ nodeId, name, choice, link }) => (
+            <Row
+              key={nodeId}
+              label={name}
+              under={linkLine(link)}
+              value={choiceText(choice)}
+              onPress={() => setOpen({ nodeId })}
+            />
+          ))}
+          {devices.map(({ name, link }, i) => (
+            <Row key={`device ${i}`} label={name} under={{ dot: 'green', says: link }} />
+          ))}
+        </Card>
+      )}
+      <Title>This phone</Title>
+      <Card>
+        <Row
+          label="Always-on VPN"
+          value={alwaysOn === undefined ? undefined : alwaysOn ? 'On' : 'Off'}
+          onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')}
+        />
+      </Card>
+    </Page>
+  );
+}
+
+/** What is in use and how it does. */
+export function Head({ look, children }: { look: Look; children?: ReactNode }) {
+  return (
+    <View style={styles.head}>
+      <Tile eye={look.eye} size={54} />
+      <View style={styles.texts}>
+        <Says size={20} bold>
+          {look.title}
+        </Says>
+        <Says size={14} color={look.eye === 'alarm' ? 'red' : 'dim'}>
+          {look.says}
+        </Says>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function linkLine(link: EntryNode['link']) {
+  if (link === 'off') return undefined;
+  if (link === 'down') return { dot: 'red', says: 'no answer' } as const;
+  return { dot: 'green', says: link.up } as const;
+}
+
+type SubPageProps = { lines: string[]; back: () => void };
+type PickerProps = SubPageProps & {
+  title: string;
+  /** Values and their labels. */
+  options: string[][];
+  picked: string;
+  onPick: (value: string) => void;
+};
+
+function Picker({ title, options, picked, onPick, lines, back }: PickerProps) {
+  const pick = (value: string) => {
+    onPick(value);
+    back();
+  };
+  return (
+    <Page title={title} onBack={back} lines={lines}>
+      <Card>
+        {options.map(([value, label]) => (
+          <Choice key={value} label={label} picked={value === picked} onPress={() => pick(value)} />
+        ))}
+        {!options.some(([value]) => value === picked) && <Choice off picked label={picked || 'None'} />}
+      </Card>
+    </Page>
+  );
+}
+
+function Transports({ node, lines, back, act }: SubPageProps & { node: EntryNode; act: Act }) {
+  const { nodeId, name, transports, choice } = node;
+  const order = choice.order ?? [];
+  const pick = (picked: api.TransportChoiceJson) =>
+    act({
+      method: 'SetTransports',
+      request: { nodeId, choice: picked },
+      shows: ({ entryNodes }) => entryNodes.filter(n => n.nodeId === nodeId).forEach(n => (n.choice = picked)),
+      tries: picked.off ? undefined : nodeId,
+    });
+  return (
+    <Page title={name} onBack={back} lines={lines}>
+      <Card>
+        <Choice label="Automatic" picked={!choice.off && order.length === 0} onPress={() => pick({})} />
+      </Card>
+      <Card>
+        {transports.map(({ transport = '', fallbackOnly }) => (
+          <Choice
+            key={transport}
+            label={transport}
+            picked={order.includes(transport)}
+            place={order.indexOf(transport) + 1}
+            off={fallbackOnly}
+            onPress={() => pick(tapped(choice, transport))}
+          />
+        ))}
+      </Card>
+      <Card>
+        <Choice label="Off" picked={choice.off ?? false} onPress={() => pick({ off: true })} />
+      </Card>
+    </Page>
+  );
+}
+
+function Addresses({ rules, lines, back, act }: SubPageProps & { rules: api.AddressRuleJson[]; act: Act }) {
+  const [typed, setTyped] = useState('');
+  const set = (changed: api.AddressRuleJson[]) =>
+    act({ method: 'SetAddressRules', request: { rules: changed }, shows: c => (c.rules = changed) });
+  const add = async () => {
+    const prefix = typed.trim();
+    if (!prefix) return;
+    setTyped('');
+    const taken = await set([...rules, { prefix, action: 'ADDRESS_ACTION_DIRECT' }]);
+    if (!taken) setTyped(now => now || prefix);
+  };
+  return (
+    <Page title="Addresses" onBack={back} lines={lines}>
+      {rules.length > 0 && (
+        <Card>
+          {rules.map(({ prefix = '', action }, i) => (
+            <View key={`${i} ${prefix}`} style={styles.rule}>
+              <View style={styles.prefix}>
+                <Says>{prefix}</Says>
+              </View>
+              <IconButton
+                icon="remove"
+                label={`Remove ${prefix}`}
+                onPress={() => set(rules.filter((_, at) => at !== i))}
+              />
+              <Segments
+                options={RULE_ACTIONS}
+                picked={action}
+                onPick={picked => set(rules.map((rule, at) => (at === i ? { ...rule, action: picked } : rule)))}
+              />
+            </View>
+          ))}
+        </Card>
+      )}
+      <Field label="Address" value={typed} placeholder="198.51.100.0/24" onChange={setTyped} onSubmit={add} />
+      <View style={styles.add}>
+        <Button label="Add" onPress={add} />
+      </View>
+    </Page>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
+  texts: { flex: 1 },
+  rule: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingLeft: 16, paddingVertical: 8 },
+  prefix: { flexBasis: '70%', flexGrow: 1, flexShrink: 1 },
+  add: { flexDirection: 'row', justifyContent: 'flex-end' },
+});

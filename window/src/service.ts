@@ -1,0 +1,137 @@
+import { AppState, Linking } from 'react-native';
+import { call, watch } from './agent';
+import type { Failure } from './agent';
+import type * as api from './gen/localapi_pb';
+import type { Action, Look } from './model';
+import { Model } from './model';
+import Phone from './NativePhone';
+
+const RETRY_AFTER = 1_000;
+
+/** The model fed by the agent and the phone, for React to draw. Follows both only while the app is in front. */
+export class Service {
+  private model = new Model(Date.now());
+  private listeners = new Set<() => void>();
+  private stopStatus?: () => void;
+  private stopJoin?: () => void;
+  private retry?: ReturnType<typeof setTimeout>;
+  look: Look = this.model.look(Date.now());
+  alwaysOn?: boolean;
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+
+  /** Runs until the returned call. */
+  run(): () => void {
+    const links = Linking.addEventListener('url', ({ url }) => this.linkOpened(url));
+    Linking.getInitialURL().then(url => url && this.linkOpened(url));
+    const states = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        this.change(() => this.model.opened(Date.now()));
+        this.follow();
+      }
+      if (state === 'background') this.rest();
+    });
+    this.follow();
+    return () => {
+      links.remove();
+      states.remove();
+      this.rest();
+    };
+  }
+
+  private follow() {
+    this.rest();
+    this.stopStatus = watch<api.GetStatusResponseJson>(
+      'WatchStatus',
+      {},
+      ({ status }) => {
+        this.change(() => this.model.heard(status ?? {}, Date.now()));
+        this.followJoin();
+      },
+      () => {
+        this.change(() => this.model.away(Date.now()));
+        this.retry = setTimeout(() => this.follow(), RETRY_AFTER);
+      },
+    );
+    Phone?.alwaysOn().then(
+      on => this.change(() => (this.alwaysOn = on)),
+      () => {},
+    );
+  }
+
+  private rest() {
+    clearTimeout(this.retry);
+    this.stopStatus?.();
+    this.stopJoin?.();
+    this.stopStatus = this.stopJoin = undefined;
+  }
+
+  private followJoin() {
+    if (this.stopJoin || !this.model.joins()) return;
+    this.stopJoin = watch<api.WatchJoinResponseJson>(
+      'WatchJoin',
+      {},
+      ({ progress }) => this.change(() => this.model.joinMoved(progress ?? {})),
+      () => {
+        this.stopJoin = undefined;
+        this.change(() => this.model.joinEnded());
+      },
+    );
+  }
+
+  private change(what: () => void) {
+    what();
+    this.look = this.model.look(Date.now());
+    this.listeners.forEach(listener => listener());
+  }
+
+  private linkOpened(url: string) {
+    this.change(() => this.model.linkOpened(url));
+  }
+
+  linkDropped() {
+    this.change(() => this.model.linkDropped());
+  }
+
+  /** Whether it was taken. */
+  async act(action: Action): Promise<boolean> {
+    const pending = this.model.begin(action);
+    this.change(() => {});
+    try {
+      if (action.method === 'Connect') await allowVpn();
+      const { status } = await call<api.GetStatusResponseJson>(action.method, action.request);
+      this.change(() => this.model.done(pending, status ?? {}, Date.now()));
+      return true;
+    } catch (failure) {
+      this.change(() => this.model.refused(pending, failure as Failure));
+      return false;
+    }
+  }
+
+  async join(form: api.JoinRequestJson) {
+    try {
+      await allowVpn();
+      const { progress } = await call<api.JoinResponseJson>('Join', this.model.joinRequest(form));
+      this.change(() => this.model.joining(progress ?? {}));
+    } catch (failure) {
+      this.change(() => this.model.failed(failure as Failure));
+    }
+  }
+
+  async giveUpJoining() {
+    try {
+      await call('StopJoin', {});
+      this.change(() => this.model.joinMoved());
+    } catch (failure) {
+      this.change(() => this.model.failed(failure as Failure));
+    }
+  }
+}
+
+async function allowVpn() {
+  const allowed = (await Phone?.askForVpn().catch(() => false)) ?? true;
+  if (!allowed) throw { code: 'vpn_not_allowed', details: [] } satisfies Failure;
+}
