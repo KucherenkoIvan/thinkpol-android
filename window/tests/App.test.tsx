@@ -1,4 +1,4 @@
-import { Alert, AppState, BackHandler, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 import { act, create } from 'react-test-renderer';
 import { App } from '../src/App';
@@ -251,6 +251,52 @@ test('the space’s apps are ticked until the member picks', async () => {
   await press('Back');
   expect(mockAgent.calls.at(-1)).toEqual(['SetApps', { apps: [] }]);
   expect(texts()).toContain('All');
+});
+
+test('a search shows the apps that match and keeps what is picked', async () => {
+  await show('connected');
+  Object.assign(mockAgent.status, { apps: ['org.example.mail', 'org.example.gone'], sources: { apps: 'space' } });
+  await settle(() => mockAgent.tell());
+  await press('Apps');
+  const rows = () => pressables().map(says);
+  await type('Search', ' BAN');
+  expect(rows()).toEqual(['Back', 'Clear', 'Bank']);
+  await press('Bank');
+  await type('Search', 'example.G');
+  expect(rows()).toEqual(['Back', 'Clear', 'org.example.gone']);
+  await press('org.example.gone');
+  await type('Search', 'nowhere');
+  expect(rows()).toEqual(['Back', 'Clear']);
+  expect(texts()).toContain('Nothing found');
+  await press('Clear');
+  expect(rows()).toEqual(['Back', 'All', 'Mail', 'org.example.gone', 'Bank']);
+  expect(['Mail', 'org.example.gone', 'Bank'].map(isChecked)).toEqual([true, false, true]);
+
+  // Left with a search on, by Android's own back, all of the list is sent.
+  await type('Search', 'gone');
+  await settle(() => goBack.at(-1)!());
+  expect(mockAgent.calls).toEqual([['SetApps', { apps: ['org.example.mail', 'org.example.bank'] }]]);
+});
+
+test('each app has its own icon, also after a search', async () => {
+  await show('connected');
+  await press('Apps');
+  const icon = (label: string) => control(label).findAllByType(Image).map(image => image.props.source.uri);
+  const mail = [expect.stringContaining('/org.example.mail?size=')];
+  expect([icon('Mail'), icon('All')]).toEqual([mail, []]);
+  await type('Search', 'mail');
+  expect(icon('Mail')).toEqual(mail);
+});
+
+test('of many apps only the rows near the screen are there', async () => {
+  const many = Array.from({ length: 500 }, (_, i) => ({ app: `org.example.a${i}`, name: `App ${i}` }));
+  jest.spyOn(mockPhone, 'installedApps').mockResolvedValueOnce(many);
+  await show('connected');
+  await press('Apps');
+  expect(texts()).toContain('App 0');
+  expect(pressables().length).toBeLessThan(100);
+  await type('Search', 'aPP 499');
+  expect(texts()).toContain('App 499');
 });
 
 test.each(['connected', 'removed'])('the member leaves the space, %s, and joins another', async scene => {

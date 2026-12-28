@@ -7,6 +7,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.imagepipeline.cache.MemoryCacheParams
 import com.facebook.imagepipeline.core.ImagePipelineConfig
 import com.facebook.react.ReactActivity
 import com.facebook.react.defaults.DefaultReactActivityDelegate
@@ -14,7 +15,10 @@ import kotlin.system.exitProcess
 
 /** The window: closed, it takes its process with it, and the VPN doesn't notice. */
 class MainActivity : ReactActivity() {
-    private companion object { var newest: MainActivity? = null }
+    private companion object {
+        var newest: MainActivity? = null
+        const val ICONS_KEPT = 8 shl 20
+    }
 
     override fun getMainComponentName() = "thinkpol"
 
@@ -26,7 +30,11 @@ class MainActivity : ReactActivity() {
         if (state != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent.data = null
         // React Native does this on a thread of its own, now and then only after the first icon: a crash.
         if (!Fresco.hasBeenInitialized()) {
-            Fresco.initialize(this, ImagePipelineConfig.newBuilder(this).apply { experiment().setBinaryXmlEnabled(true) }.build())
+            Fresco.initialize(this, ImagePipelineConfig.newBuilder(this).apply {
+                experiment().setBinaryXmlEnabled(true)
+                // The apps' icons, some hundred of them: by itself it would keep a quarter of the heap.
+                setBitmapMemoryCacheParamsSupplier { MemoryCacheParams(ICONS_KEPT, Int.MAX_VALUE, ICONS_KEPT, Int.MAX_VALUE, Int.MAX_VALUE) }
+            }.build())
         }
         super.onCreate(null)
         findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { v, insets ->
