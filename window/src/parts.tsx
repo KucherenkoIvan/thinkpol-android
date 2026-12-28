@@ -165,7 +165,7 @@ type RowProps = {
   off?: boolean;
   /** Pressed, it opens something, unless it has a role of its own. */
   onPress?: () => void;
-  role?: 'radio' | 'checkbox' | 'switch';
+  role?: 'radio' | 'checkbox' | 'switch' | 'button';
   checked?: boolean;
   children?: ReactNode;
 };
@@ -206,18 +206,21 @@ export function Row(props: RowProps) {
 type ChoiceProps = {
   label: string;
   picked: boolean;
-  /** From 1, its place among those picked together. */
+  /** Why it does nothing. */
+  under?: string;
+  /** From 1, its place among those picked together; 0 where they have no order. */
   place?: number;
   off?: boolean;
   onPress?: () => void;
 };
 
 /** One of several to pick from. */
-export function Choice({ label, picked, place, off, onPress }: ChoiceProps) {
+export function Choice({ label, under, picked, place, off, onPress }: ChoiceProps) {
   const color = useColors()[off ? 'off' : picked ? 'blue' : 'dim'];
   return (
     <Row
       label={label}
+      under={under === undefined ? undefined : { dot: 'off', says: under }}
       off={off}
       role={place === undefined ? 'radio' : 'checkbox'}
       checked={picked}

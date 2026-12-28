@@ -13,6 +13,7 @@ const WORDS: Record<string, string> = {
   dns_not_protected: 'DNS may go around the tunnel',
   entries_skipped: 'Some of the space can’t be used',
   exit_node_no_handshake: 'The exit node doesn’t answer',
+  host_not_restored: 'Disconnected, but not all put back',
   fallback_only: 'Only for when the others fail',
   isolation_mismatch: 'The space has this phone as a server',
   no_exit: 'No exit offered',

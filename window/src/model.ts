@@ -37,6 +37,7 @@ export type Look = {
 };
 
 export type Controls = {
+  space: string;
   /** Meant to be up, whether or not it is. */
   on: boolean;
   lan: boolean;
@@ -44,6 +45,11 @@ export type Controls = {
   exit: string;
   splitTunnel: string;
   rules: api.AddressRuleJson[];
+  /** The only ones that use the tunnel, by package name; none is every app. */
+  apps: string[];
+  /** The space’s, until the member picks. */
+  areAppsOfSpace: boolean;
+  connectOnBoot: boolean;
   entryNodes: EntryNode[];
   /** Other devices with an open link to this one. */
   devices: { name: string; link: string }[];
@@ -88,12 +94,16 @@ export class Model {
   /** A link that was opened and waits for the form. */
   private link?: string;
   private join?: api.JoinProgressJson;
+  /** Until the agent says that it is in none: it may still say the space it has just left. */
+  private hasLeft = false;
 
   constructor(now: number) {
     this.silentSince = now;
   }
 
   heard(status: api.StatusJson, now: number) {
+    if (this.hasLeft && inSpace(status)) return;
+    this.hasLeft = false;
     this.pending = this.pending.filter(({ answered }) => !answered);
     this.picks = this.picks.filter(({ since }) => !lasted(since, now, FIRST_ANSWER));
     const wasUp = !this.status || isRunning(this.status);
@@ -108,6 +118,14 @@ export class Model {
       this.join = undefined;
       this.refuseLink();
     }
+  }
+
+  /** The agent is away for a moment then, which is a start as any other. */
+  left(now: number) {
+    this.hasLeft = true;
+    this.status = this.failure = undefined;
+    this.pending = [];
+    this.silentSince = now;
   }
 
   away() {
@@ -267,12 +285,16 @@ export class Model {
 
   private controls(status: api.StatusJson, lan: boolean, showsLinks: boolean): Controls {
     const controls: Controls = {
+      space: status.spaceName || 'the space',
       on: status.connection !== 'CONNECTION_STATE_STOPPED',
       lan,
       exits: (status.exits ?? []).map(exit => exit.name ?? ''),
       exit: status.exit ?? '',
       splitTunnel: status.splitTunnel ?? '',
       rules: status.addressRules ?? [],
+      apps: status.apps ?? [],
+      areAppsOfSpace: status.sources?.apps === 'space',
+      connectOnBoot: status.connectOnBoot ?? false,
       entryNodes: (status.entryNodes ?? []).map(node => this.entryNode(status, node, showsLinks)),
       devices: showsLinks ? devices(status) : [],
     };

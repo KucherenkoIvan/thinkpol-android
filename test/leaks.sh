@@ -24,7 +24,7 @@ leak() {
 }
 died() { kill -9 $(for p in "$@"; do pidof $P:$p; done); }
 
-ip link show tun0 >/dev/null 2>&1 || { echo "the app isn't connected"; exit 1; }
+ip link | grep -q ' tun[0-9]' || { echo "the app isn't connected"; exit 1; }
 input keyevent HOME
 for check in ${*:-nothing core holder vpn mode update off both}; do
   window=$(pidof $P) && kill -9 $window

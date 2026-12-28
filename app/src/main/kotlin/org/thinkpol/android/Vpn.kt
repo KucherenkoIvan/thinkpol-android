@@ -36,6 +36,12 @@ class Vpn : VpnService() {
     private companion object {
         /** Google's push keeps one connection open for the whole phone, and drops it with every VPN. */
         const val GOOGLE_PUSH = "com.google.android.gms"
+        /**
+         * Downloads for the other apps, each over the network of the one that asked. So it is in
+         * every VPN for some apps, also where none of them is on the phone: Android takes no app
+         * at all for every one.
+         */
+        const val DOWNLOADS = "com.android.providers.downloads"
         const val SHORT_LIFE_MS = 5_000L
         const val LONGEST_WAIT_MS = 30_000L
         /** Android doesn't say when a process it was only just starting has died, nor start it again. */
@@ -48,6 +54,8 @@ class Vpn : VpnService() {
     private var core: ICore? = null
     private var tun: ParcelFileDescriptor? = null
     private var vpn = ""
+    /** Whom Android made it for: not one of its apps that is installed later. */
+    private var made: Map<String, Int>? = null
     /** Tells a core of the phone's network, once Android has said it. */
     private var network: ((ICore) -> Unit)? = null
     private var bound = false
@@ -56,7 +64,8 @@ class Vpn : VpnService() {
 
     private val holder = object : IHolder.Stub() {
         override fun setUp(vpn: String): ParcelFileDescriptor = synchronized(this@Vpn) {
-            if (tun == null || vpn != this@Vpn.vpn) establish(vpn)
+            val isForAll = covered(vpn).orEmpty().all { (app, uid) -> made?.get(app) == uid }
+            if (tun == null || vpn != this@Vpn.vpn || !isForAll) establish(vpn)
             Keep.say(this@Vpn, R.string.running)
             tun!!.dup()
         }
@@ -74,7 +83,7 @@ class Vpn : VpnService() {
                 synchronized(this@Vpn) {
                     // The VPN there was before this process: another one in its place would
                     // let some traffic out.
-                    if (tun == null) c.tun()?.let { tun = it; vpn = c.vpn() }
+                    if (tun == null) c.tun()?.let { tun = it; vpn = c.vpn(); made = covered(vpn) }
                 }
                 // First: a call that the core still answers may be waiting for a holder.
                 c.attach(holder)
@@ -120,20 +129,31 @@ class Vpn : VpnService() {
         v.strings("routes") { b.addRoute(it) }
         v.strings("excluded") { b.excludeRoute(it) }
         v.optJSONArray("search")?.let { for (i in 0 until it.length()) b.addSearchDomain(it.getString(i)) }
-        for (app in listOf(packageName, GOOGLE_PUSH)) try {
-            b.addDisallowedApplication(app)
-        } catch (_: PackageManager.NameNotFoundException) { /* not on this phone */ }
+        val covered = covered(json)
+        if (covered == null) uids(setOf(packageName, GOOGLE_PUSH)).keys.forEach(b::addDisallowedApplication)
+        else covered.keys.forEach(b::addAllowedApplication)
         // After a start of the phone it's allowed only once asked. Another app's VPN ends by
         // this, so not before the agent wants one.
-        val made = if (tun == null && prepare(this) != null) null else b.establish()
-        if (made == null) {
+        val opened = if (tun == null && prepare(this) != null) null else b.establish()
+        if (opened == null) {
             main.post { stop() }
             throw IllegalStateException("Android gives this app no VPN")
         }
         tun?.close()
-        tun = made
+        tun = opened
         vpn = json
+        made = covered
     }
+
+    /** The apps on this phone that the VPN is for, null for every app. This one and Google's push stay outside. */
+    private fun covered(vpn: String): Map<String, Int>? {
+        val listed = apps(vpn)
+        return if (listed.isEmpty()) null else uids(listed - packageName - GOOGLE_PUSH + DOWNLOADS)
+    }
+
+    private fun uids(apps: Set<String>) = apps.mapNotNull {
+        try { it to packageManager.getPackageUid(it, 0) } catch (_: PackageManager.NameNotFoundException) { null }
+    }.toMap()
 
     private inline fun JSONObject.strings(name: String, each: (IpPrefix) -> Unit) {
         val all = optJSONArray(name) ?: JSONArray()
@@ -228,4 +248,10 @@ class Vpn : VpnService() {
         awake.release()
         super.onDestroy()
     }
+}
+
+/** The apps in a description of a VPN. */
+fun apps(vpn: String): Set<String> {
+    val all = if (vpn.isEmpty()) null else JSONObject(vpn).optJSONArray("apps")
+    return (0 until (all?.length() ?: 0)).map { all!!.getString(it) }.toSet()
 }

@@ -1,11 +1,19 @@
-import { AppState, BackHandler, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, PermissionsAndroid, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 import { act, create } from 'react-test-renderer';
 import { App } from '../src/App';
 import { SCENES, Standin } from './standin';
 
 let mockAgent: Standin;
-const mockPhone = { askForVpn: jest.fn(async () => true) };
+const mockPhone = {
+  askForVpn: jest.fn(async () => true),
+  installedApps: async () => [
+    { app: 'org.example.mail', name: 'Mail' },
+    { app: 'org.example.bank', name: 'Bank' },
+    { app: 'org.example.part', name: '' },
+    { app: 'com.google.android.gms', name: 'Google Play services' },
+  ],
+};
 jest.mock('../src/NativeAgent', () => ({
   __esModule: true,
   get default() {
@@ -138,6 +146,10 @@ test('every choice of the main screen reaches the agent and is shown', async () 
   await press('Tunnel');
   expect(lastCall()).toEqual(['SetMode', { mode: 'MODE_TUNNEL' }]);
 
+  await press('Connect at start');
+  expect(lastCall()).toEqual(['SetConnectOnBoot', { on: true }]);
+  expect(isChecked('Connect at start')).toBe(true);
+
   await press('Always-on VPN');
   expect(Linking.sendIntent).toHaveBeenCalledWith('android.net.vpn.SETTINGS');
 });
@@ -202,6 +214,70 @@ test('addresses are added, changed and removed; a refused one is back in the fie
   expect(texts()).toContain('This phone');
   expect(texts()).not.toContain('Not an address');
   expect(goBack).toEqual([]);
+});
+
+test('the space’s apps are ticked until the member picks', async () => {
+  await show('connected');
+  Object.assign(mockAgent.status, {
+    apps: ['org.example.mail', 'org.example.gone', 'org.example.part'],
+    sources: { apps: 'space' },
+  });
+  await settle(() => mockAgent.tell());
+  const rows = () => pressables().map(says);
+  expect(texts()).toContain('3');
+  await press('Apps');
+  const order = ['Back', 'All', 'Mail', 'org.example.gone', 'org.example.part', 'Bank'];
+  expect(rows()).toEqual(order);
+  expect(order.slice(1).map(isChecked)).toEqual([false, true, true, true, false]);
+  expect(texts()).toContain('Picked by the space');
+  expect(texts().filter(text => text === 'not on this phone')).toHaveLength(1);
+  await press('Back');
+  expect(mockAgent.calls).toEqual([]);
+
+  // Only the list that is left counts, not those on the way to it.
+  await press('Apps');
+  for (const app of ['Mail', 'org.example.gone', 'org.example.part']) await press(app);
+  expect(isChecked('All')).toBe(true);
+  expect(texts()).not.toContain('Picked by the space');
+  await press('Bank');
+  expect(rows()).toEqual(order);
+  expect(mockAgent.calls).toEqual([]);
+  await press('Back');
+  expect(mockAgent.calls).toEqual([['SetApps', { apps: ['org.example.bank'] }]]);
+  expect(texts()).toContain('1');
+
+  await press('Apps');
+  await press('All');
+  await press('Back');
+  expect(mockAgent.calls.at(-1)).toEqual(['SetApps', { apps: [] }]);
+  expect(texts()).toContain('All');
+});
+
+test.each(['connected', 'removed'])('the member leaves the space, %s, and joins another', async scene => {
+  await show(scene);
+  const ask = jest.spyOn(Alert, 'alert').mockReturnValue();
+  const answer = (text: string) => settle(() => ask.mock.lastCall![2]!.find(b => b.text === text)!.onPress?.());
+  const methods = () => mockAgent.calls.map(([method]) => method);
+  await press('Leave home…');
+  expect(ask.mock.lastCall![0]).toBe('Leave home?');
+  await answer('Cancel');
+  expect(methods()).toEqual([]);
+
+  mockAgent.refusal = { code: 'host_not_restored' };
+  await answer('Leave');
+  expect(texts()).toContain('Disconnected, but not all put back');
+  expect(texts()).toContain('home');
+
+  await answer('Leave');
+  expect(methods()).toEqual(['Leave', 'Leave']);
+  expect(texts()).toContain('Starting…');
+  await pass(15_000);
+  expect(texts()).toContain('Starting…');
+  expect(texts()).not.toContain('Not running');
+  mockAgent.running = true;
+  await settle(() => mockAgent.play('no space'), 1_100);
+  expect(texts()).toContain('Join a space');
+  expect(field('Join link')).toBeDefined();
 });
 
 test('without an exit there is only LAN to pick', async () => {

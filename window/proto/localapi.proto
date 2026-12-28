@@ -95,6 +95,10 @@ service LocalService {
   // prefix, an unspecified action, or more than 1024); FAILED_PRECONDITION
   // "closed_off" on a node that runs closed off.
   rpc SetAddressRules(SetAddressRulesRequest) returns (SetAddressRulesResponse);
+  // SetApps sets which apps of a phone use the tunnel; none is every app. Stored and in
+  // effect as SetSplitTunnel. INVALID_ARGUMENT "bad_app" for what is no package name;
+  // FAILED_PRECONDITION "apps_unsupported" on a computer.
+  rpc SetApps(SetAppsRequest) returns (SetAppsResponse);
   // Quit turns the kill switch off, takes the data plane down and ends the
   // service, which then stays down until someone starts it or the machine
   // restarts. It returns once traffic goes direct, just before the end; when
@@ -110,6 +114,15 @@ service LocalService {
   // connecting to it starts the service, and what can be read from it until
   // it closes is "ok" or why not. On Windows the group may start the service.
   rpc Quit(QuitRequest) returns (QuitResponse);
+  // Leave takes the machine out of its space: as Quit it turns the kill switch
+  // off and takes the data plane down, then it removes the machine's keys, the
+  // space's map and lists and the member's choices. The service goes on as on a
+  // machine that is in no space, so the API is gone for a moment. It needs no
+  // server, and works after the admin removed the machine; the admin isn't told.
+  // It fails as Quit does, and then the machine is still in the space.
+  // FAILED_PRECONDITION "no_space", "closed_off", and "files_elsewhere" for a service
+  // started with -map or -no-config.
+  rpc Leave(LeaveRequest) returns (LeaveResponse);
   // TailLogs sends the agent's in-memory log: the last lines, then, when
   // following, every new line until the client goes away or the service
   // stops. Root only: debug lines may quote the map.
@@ -370,9 +383,22 @@ message SetAddressRulesResponse {
   Status status = 1;
 }
 
+message SetAppsRequest {
+  // Package names.
+  repeated string apps = 1;
+}
+
+message SetAppsResponse {
+  Status status = 1;
+}
+
 message QuitRequest {}
 
 message QuitResponse {}
+
+message LeaveRequest {}
+
+message LeaveResponse {}
 
 message TailLogsRequest {
   // The last lines to send first; 0 sends 100.
@@ -848,6 +874,9 @@ message Status {
   // transport's timings, "transports.udp.idle_check", are left out while built in,
   // and a node that runs closed off has only what is about its links.
   map<string, string> sources = 33;
+  // The apps of a phone that use the tunnel, by package name, on the phone or not;
+  // empty: every app. Their source is "apps", which a computer doesn't have.
+  repeated string apps = 34;
 
   reserved 1, 21, 29;
 }

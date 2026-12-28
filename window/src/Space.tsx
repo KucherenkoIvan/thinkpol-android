@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 import type * as api from './gen/localapi_pb';
 import type { Action, Controls, EntryNode, Look } from './model';
 import { choiceText, tapped } from './model';
-import { Button, Card, Choice, Field, IconButton, Page, Row, Says, Segments, Switch, Tile, Title } from './parts';
+import type { InstalledApp } from './NativePhone';
+import Phone from './NativePhone';
+import { Button, Card, Choice, Field, IconButton, Page, Row, Says, Segments, Switch, SwitchRow, Tile, Title } from './parts';
 
 /** The split tunnels by the agent's names, and as the app calls them. */
 const SPLIT_TUNNELS = [
@@ -19,11 +21,11 @@ const RULE_ACTIONS: { value: api.AddressActionJson; label: string }[] = [
 ];
 
 type Act = (action: Action) => Promise<boolean>;
-type SpaceProps = { look: Look; controls: Controls; act: Act; onTurn: () => void };
+type SpaceProps = { look: Look; controls: Controls; act: Act; onTurn: () => void; onLeave: () => void };
 /** A page over the main one; an entry node's transports by its id. */
-type Open = 'exit' | 'split tunnel' | 'addresses' | { nodeId: string };
+type Open = 'exit' | 'split tunnel' | 'addresses' | 'apps' | { nodeId: string };
 
-export function Space({ look, controls, act, onTurn }: SpaceProps) {
+export function Space({ look, controls, act, onTurn, onLeave }: SpaceProps) {
   const [open, setOpen] = useState<Open>();
   const turn = (to?: Open) => {
     onTurn();
@@ -44,10 +46,16 @@ export function Space({ look, controls, act, onTurn }: SpaceProps) {
     return <Picker {...page} title={title} options={SPLIT_TUNNELS} picked={controls.splitTunnel} onPick={pick} />;
   }
   if (open === 'addresses') return <Addresses {...page} rules={controls.rules} act={act} />;
+  if (open === 'apps') return <Apps {...page} apps={controls.apps} ofSpace={controls.areAppsOfSpace} act={act} />;
   const node = open && controls.entryNodes.find(n => n.nodeId === open.nodeId);
   if (node) return <Transports {...page} node={node} act={act} />;
 
-  const { lan, exits, exit, rules, entryNodes, devices } = controls;
+  const { space, lan, exits, exit, rules, entryNodes, devices } = controls;
+  const askToLeave = () =>
+    Alert.alert(`Leave ${space}?`, 'This phone forgets its keys. Coming back takes a new join link.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: onLeave },
+    ]);
   const hasConnections = entryNodes.length + devices.length > 0;
   const splitTunnel = SPLIT_TUNNELS.find(([name]) => name === controls.splitTunnel)?.[1] ?? '';
   const toggle = (on: boolean) =>
@@ -79,6 +87,7 @@ export function Space({ look, controls, act, onTurn }: SpaceProps) {
       <Card>
         <Row label="Through the tunnel" value={splitTunnel} off={lan} onPress={() => turn('split tunnel')} />
         <Row label="Addresses" value={String(rules.length || 'None')} off={lan} onPress={() => turn('addresses')} />
+        <Row label="Apps" value={String(controls.apps.length || 'All')} onPress={() => turn('apps')} />
       </Card>
       {hasConnections && <Title>Connections</Title>}
       {hasConnections && (
@@ -99,7 +108,15 @@ export function Space({ look, controls, act, onTurn }: SpaceProps) {
       )}
       <Title>This phone</Title>
       <Card>
+        <SwitchRow
+          label="Connect at start"
+          on={controls.connectOnBoot}
+          onChange={on => act({ method: 'SetConnectOnBoot', request: { on }, shows: c => (c.connectOnBoot = on) })}
+        />
         <Row label="Always-on VPN" onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')} />
+      </Card>
+      <Card>
+        <Row role="button" label={`Leave ${space}…`} onPress={askToLeave} />
       </Card>
     </Page>
   );
@@ -228,6 +245,63 @@ function Addresses({ rules, lines, back, act }: SubPageProps & { rules: api.Addr
       <View style={styles.add}>
         <Button label="Add" onPress={add} />
       </View>
+    </Page>
+  );
+}
+
+/** Its push goes around every VPN. */
+const GOOGLE_PUSH = 'com.google.android.gms';
+
+type AppsProps = SubPageProps & { apps: string[]; ofSpace: boolean; act: Act };
+
+function Apps({ apps, ofSpace, lines, back, act }: AppsProps) {
+  const [installed, setInstalled] = useState<InstalledApp[]>();
+  // Sent once, as the page closes: each list makes a new VPN, and those on the way would hold meanwhile.
+  const [touched, setPicked] = useState<string[]>();
+  const picked = touched ?? apps;
+  useEffect(() => {
+    Phone.installedApps().then(setInstalled, () => setInstalled([]));
+  }, []);
+  const isSame = picked.length === apps.length && picked.every(app => apps.includes(app));
+  const close = () => {
+    back();
+    if (isSame) return;
+    act({
+      method: 'SetApps',
+      request: { apps: picked },
+      shows: c => Object.assign(c, { apps: picked, areAppsOfSpace: false }),
+    });
+  };
+  const tap = (app: string) => setPicked(picked.includes(app) ? picked.filter(a => a !== app) : [...picked, app]);
+  const names = new Map(installed?.map(({ app, name }) => [app, name]));
+  const others = (installed ?? [])
+    .filter(({ app, name }) => name && app !== GOOGLE_PUSH && !apps.includes(app))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const stays = (app: string) =>
+    app === GOOGLE_PUSH ? 'stays outside' : installed && !names.has(app) ? 'not on this phone' : undefined;
+  return (
+    <Page title="Apps through the tunnel" onBack={close} lines={lines}>
+      <Card>
+        <Choice label="All" picked={picked.length === 0} onPress={() => setPicked([])} />
+      </Card>
+      {ofSpace && isSame && apps.length > 0 && <Title>Picked by the space</Title>}
+      {/* The picked ones of before are first, so no row moves under a finger. */}
+      {[apps.map(app => ({ app, name: names.get(app) ?? '' })), others]
+        .filter(some => some.length > 0)
+        .map((some, i) => (
+          <Card key={i}>
+            {some.map(({ app, name }) => (
+              <Choice
+                key={app}
+                label={name || app}
+                under={stays(app)}
+                picked={picked.includes(app)}
+                place={0}
+                onPress={() => tap(app)}
+              />
+            ))}
+          </Card>
+        ))}
     </Page>
   );
 }

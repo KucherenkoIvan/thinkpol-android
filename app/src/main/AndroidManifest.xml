@@ -8,8 +8,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- To leave Google's push out of the VPN, the app has to see it. -->
-    <queries><package android:name="com.google.android.gms" /></queries>
+    <!-- The member picks which apps use the VPN, and the space may name any. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <!-- No backup of any kind: the node's keys are this phone's alone. -->
     <application

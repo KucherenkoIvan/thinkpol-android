@@ -173,6 +173,14 @@ export class Standin {
       this.play('no space');
       return '{}';
     }
+    if (method === 'Leave') {
+      // One more status of the space, then the agent is away until it is started again.
+      setTimeout(() => {
+        this.tell();
+        this.stop();
+      }, 5);
+      return '{}';
+    }
     this.set(method, asked);
     return JSON.stringify({ status: this.status });
   };
@@ -184,6 +192,8 @@ export class Standin {
     if (method === 'SetMode') status.mode = asked.mode;
     if (method === 'SetExit') status.exit = asked.exit;
     if (method === 'SetSplitTunnel') status.splitTunnel = asked.splitTunnel;
+    if (method === 'SetApps') Object.assign(status, { apps: asked.apps, sources: { apps: 'member' } });
+    if (method === 'SetConnectOnBoot') status.connectOnBoot = asked.on;
     if (method === 'SetAddressRules') status.addressRules = asked.rules;
     if (method === 'SetTransports') status.entryNodes!.find(n => n.nodeId === asked.nodeId)!.choice = asked.choice;
   }

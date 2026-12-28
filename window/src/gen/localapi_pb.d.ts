@@ -1256,6 +1256,62 @@ export declare type SetAddressRulesResponseJson = {
 export declare const SetAddressRulesResponseSchema: GenMessage<SetAddressRulesResponse, {jsonType: SetAddressRulesResponseJson}>;
 
 /**
+ * @generated from message thinkpol.localapi.v1.SetAppsRequest
+ */
+export declare type SetAppsRequest = Message<"thinkpol.localapi.v1.SetAppsRequest"> & {
+  /**
+   * Package names.
+   *
+   * @generated from field: repeated string apps = 1;
+   */
+  apps: string[];
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.SetAppsRequest
+ */
+export declare type SetAppsRequestJson = {
+  /**
+   * Package names.
+   *
+   * @generated from field: repeated string apps = 1;
+   */
+  apps?: string[];
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.SetAppsRequest.
+ * Use `create(SetAppsRequestSchema)` to create a new message.
+ */
+export declare const SetAppsRequestSchema: GenMessage<SetAppsRequest, {jsonType: SetAppsRequestJson}>;
+
+/**
+ * @generated from message thinkpol.localapi.v1.SetAppsResponse
+ */
+export declare type SetAppsResponse = Message<"thinkpol.localapi.v1.SetAppsResponse"> & {
+  /**
+   * @generated from field: thinkpol.localapi.v1.Status status = 1;
+   */
+  status?: Status | undefined;
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.SetAppsResponse
+ */
+export declare type SetAppsResponseJson = {
+  /**
+   * @generated from field: thinkpol.localapi.v1.Status status = 1;
+   */
+  status?: StatusJson;
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.SetAppsResponse.
+ * Use `create(SetAppsResponseSchema)` to create a new message.
+ */
+export declare const SetAppsResponseSchema: GenMessage<SetAppsResponse, {jsonType: SetAppsResponseJson}>;
+
+/**
  * @generated from message thinkpol.localapi.v1.QuitRequest
  */
 export declare type QuitRequest = Message<"thinkpol.localapi.v1.QuitRequest"> & {
@@ -1290,6 +1346,42 @@ export declare type QuitResponseJson = {
  * Use `create(QuitResponseSchema)` to create a new message.
  */
 export declare const QuitResponseSchema: GenMessage<QuitResponse, {jsonType: QuitResponseJson}>;
+
+/**
+ * @generated from message thinkpol.localapi.v1.LeaveRequest
+ */
+export declare type LeaveRequest = Message<"thinkpol.localapi.v1.LeaveRequest"> & {
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.LeaveRequest
+ */
+export declare type LeaveRequestJson = {
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.LeaveRequest.
+ * Use `create(LeaveRequestSchema)` to create a new message.
+ */
+export declare const LeaveRequestSchema: GenMessage<LeaveRequest, {jsonType: LeaveRequestJson}>;
+
+/**
+ * @generated from message thinkpol.localapi.v1.LeaveResponse
+ */
+export declare type LeaveResponse = Message<"thinkpol.localapi.v1.LeaveResponse"> & {
+};
+
+/**
+ * @generated from message thinkpol.localapi.v1.LeaveResponse
+ */
+export declare type LeaveResponseJson = {
+};
+
+/**
+ * Describes the message thinkpol.localapi.v1.LeaveResponse.
+ * Use `create(LeaveResponseSchema)` to create a new message.
+ */
+export declare const LeaveResponseSchema: GenMessage<LeaveResponse, {jsonType: LeaveResponseJson}>;
 
 /**
  * @generated from message thinkpol.localapi.v1.TailLogsRequest
@@ -3983,6 +4075,14 @@ export declare type Status = Message<"thinkpol.localapi.v1.Status"> & {
    * @generated from field: map<string, string> sources = 33;
    */
   sources: { [key: string]: string };
+
+  /**
+   * The apps of a phone that use the tunnel, by package name, on the phone or not;
+   * empty: every app. Their source is "apps", which a computer doesn't have.
+   *
+   * @generated from field: repeated string apps = 34;
+   */
+  apps: string[];
 };
 
 /**
@@ -4213,6 +4313,14 @@ export declare type StatusJson = {
    * @generated from field: map<string, string> sources = 33;
    */
   sources?: { [key: string]: string };
+
+  /**
+   * The apps of a phone that use the tunnel, by package name, on the phone or not;
+   * empty: every app. Their source is "apps", which a computer doesn't have.
+   *
+   * @generated from field: repeated string apps = 34;
+   */
+  apps?: string[];
 };
 
 /**
@@ -6444,6 +6552,18 @@ export declare const LocalService: GenService<{
     output: typeof SetAddressRulesResponseSchema;
   },
   /**
+   * SetApps sets which apps of a phone use the tunnel; none is every app. Stored and in
+   * effect as SetSplitTunnel. INVALID_ARGUMENT "bad_app" for what is no package name;
+   * FAILED_PRECONDITION "apps_unsupported" on a computer.
+   *
+   * @generated from rpc thinkpol.localapi.v1.LocalService.SetApps
+   */
+  setApps: {
+    methodKind: "unary";
+    input: typeof SetAppsRequestSchema;
+    output: typeof SetAppsResponseSchema;
+  },
+  /**
    * Quit turns the kill switch off, takes the data plane down and ends the
    * service, which then stays down until someone starts it or the machine
    * restarts. It returns once traffic goes direct, just before the end; when
@@ -6465,6 +6585,23 @@ export declare const LocalService: GenService<{
     methodKind: "unary";
     input: typeof QuitRequestSchema;
     output: typeof QuitResponseSchema;
+  },
+  /**
+   * Leave takes the machine out of its space: as Quit it turns the kill switch
+   * off and takes the data plane down, then it removes the machine's keys, the
+   * space's map and lists and the member's choices. The service goes on as on a
+   * machine that is in no space, so the API is gone for a moment. It needs no
+   * server, and works after the admin removed the machine; the admin isn't told.
+   * It fails as Quit does, and then the machine is still in the space.
+   * FAILED_PRECONDITION "no_space", "closed_off", and "files_elsewhere" for a service
+   * started with -map or -no-config.
+   *
+   * @generated from rpc thinkpol.localapi.v1.LocalService.Leave
+   */
+  leave: {
+    methodKind: "unary";
+    input: typeof LeaveRequestSchema;
+    output: typeof LeaveResponseSchema;
   },
   /**
    * TailLogs sends the agent's in-memory log: the last lines, then, when
