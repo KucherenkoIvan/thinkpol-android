@@ -152,8 +152,8 @@ export class Model {
   }
 
   /** It goes on where it was, unless it is there already. */
-  switchRefused(failure: Failure) {
-    if (!this.move) return;
+  switchRefused({ id }: Space, failure: Failure) {
+    if (this.status?.spaceId === id) return;
     this.move = undefined;
     this.failed(failure);
   }

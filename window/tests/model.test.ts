@@ -356,11 +356,11 @@ test('a switch says where it goes until the agent is there', () => {
   model.heard(there, at(3));
   expect(model.look(at(3))).toMatchObject({ title: 'office', says: 'Connecting…' });
   expect(controls(model.look(at(3))).lan).toBe(false);
-  model.switchRefused(refusal('not_running'));
+  model.switchRefused(office, refusal('not_running'));
   expect(model.look(at(3)).failure).toBeUndefined();
 
   model.switches(home, at(20));
-  model.switchRefused(refusal('space_unreadable'));
+  model.switchRefused(home, refusal('space_unreadable'));
   model.heard(there, at(21));
   expect(model.look(at(21))).toMatchObject({ title: 'office', failure: 'The space can’t be read' });
   // An agent that stays where it was is believed in the end.

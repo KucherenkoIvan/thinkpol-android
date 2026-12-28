@@ -150,10 +150,12 @@ export class Store {
   switchTo(space: Space) {
     return this.moving(
       async () => {
+        // It connects there if it was connected, and in no space another app may have become the VPN.
+        if (this.look.page.kind !== 'space') await allowVpn();
         this.change(() => this.model.switches(space, Date.now()));
         await call('ActivateSpace', { spaceId: space.id });
       },
-      failure => this.model.switchRefused(failure),
+      failure => this.model.switchRefused(space, failure),
     );
   }
 

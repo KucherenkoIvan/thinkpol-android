@@ -404,6 +404,10 @@ test('a link opened in a space is joined, and a tap on a space gives the joining
   await pass(AWAY);
   expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702', 'Spaces', 'home', 'office']));
 
+  // Another app has become the VPN meanwhile, and stays it.
+  mockPhone.askForVpn.mockResolvedValueOnce(false);
+  await press('home');
+  expect(texts()).toEqual(expect.arrayContaining(['VPN not allowed', 'Waiting for approval']));
   await press('home');
   expect(mockAgent.calls.at(-1)).toEqual(['ActivateSpace', { spaceId: 'aaaaaaaa11' }]);
   await pass(AWAY);
