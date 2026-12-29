@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -27,16 +28,23 @@ import org.thinkpol.agent.mobile.Stream
  * It keeps a copy of the TUN, so a holder that dies finds the VPN where it was.
  */
 class Core : Service(), org.thinkpol.agent.mobile.Holder {
-    private companion object {
+    companion object {
         /** Longer than Android takes to start a killed holder again, the second time in a minute too. */
-        const val HOLDER_WAIT_MS = 60_000L
+        private const val HOLDER_WAIT_MS = 60_000L
         /** Longer than a VPN that is made anew is away. */
-        const val IDLE_MS = 10_000L
+        private const val IDLE_MS = 10_000L
+        private const val REPLY = "reply"
+
+        /** Starts the agent if need be and calls `method`, for the notification and the tile: whoever asks needn't stay. */
+        fun asking(context: Context, method: String, to: IReply? = null): Intent =
+            Intent(context, Core::class.java).setAction(method).apply { if (to != null) putExtras(Bundle().apply { putBinder(REPLY, to.asBinder()) }) }
     }
 
     private lateinit var agent: org.thinkpol.agent.mobile.Core
     /** In their order, while the binder's own thread goes on: the agent may have to end something first. */
     private val networks = Executors.newSingleThreadExecutor()
+    /** In their order too: the last tap counts. */
+    private val asked = Executors.newSingleThreadExecutor()
     private val streams = ConcurrentHashMap<IBinder, Stream>()
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") // for its wait
@@ -86,7 +94,21 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
         agent.stop()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val method = intent?.action ?: return START_NOT_STICKY
+        synchronized(lock) { started = true }
+        main.removeCallbacks(idle)
+        asked.execute {
+            answer(method, "{}", intent.extras?.getBinder(REPLY)?.let(IReply.Stub::asInterface))
+            main.postDelayed(idle, IDLE_MS)
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun answer(method: String, request: String, to: IReply?) {
+        val (answer, error) = try { agent.call(method, request) to null } catch (e: Exception) { null to e.message }
+        try { if (answer != null) to?.next(answer) else to?.end(error) } catch (_: RemoteException) { }
+    }
 
     override fun setUp(vpn: String): Long {
         val end = System.nanoTime() + HOLDER_WAIT_MS * 1_000_000
@@ -102,6 +124,9 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
                 return made.detachFd().toLong()
             } catch (_: RemoteException) {
                 gone(h)
+            } catch (e: IllegalStateException) { // Android gives the app no VPN
+                takeDown()
+                throw e
             }
         }
     }
@@ -118,15 +143,27 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
     }
 
     override fun takeDown() {
-        val h = synchronized(lock) {
+        val (h, wasWanted) = synchronized(lock) {
+            val was = wanted == true
             wanted = false
             vpn = ""
             tun?.close()
             tun = null
-            holder.also { holder = null }
+            holder.also { holder = null } to was
         }
         try { h?.takeDown() } catch (_: RemoteException) { /* and its VPN with it */ }
         main.postDelayed(idle, IDLE_MS)
+        // One that is there already may be of a space that the phone has left or switched from.
+        if (wasWanted || Keep.saysOff(this)) thread { sayOff() }
+    }
+
+    /** The notification that stays after a disconnect, once the agent has said for which space. */
+    private fun sayOff() {
+        val status = try { Status.of(agent.call("GetStatus", "{}")) } catch (_: Exception) { return }
+        synchronized(lock) {
+            if (wanted != false) return
+            if (status == null) Keep.sayNothing(this) else Keep.sayOff(this, status)
+        }
     }
 
     /** Android tells a VPN's app whose a socket is only where the VPN is for that app. */
@@ -140,10 +177,7 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
 
     private val binder = object : ICore.Stub() {
         override fun call(method: String, request: String, to: IReply) {
-            thread {
-                val (answer, error) = try { agent.call(method, request) to null } catch (e: Exception) { null to e.message }
-                try { if (answer != null) to.next(answer) else to.end(error) } catch (_: RemoteException) { }
-            }
+            thread { answer(method, request, to) }
         }
 
         override fun watch(method: String, request: String, to: IReply) {

@@ -12,6 +12,8 @@ export type InstalledApp = {
 export interface Spec extends TurboModule {
   /** Asks the member whether the app may be the VPN, unless it may already. */
   askForVpn(): Promise<boolean>;
+  /** Asks the member whether the quick settings get the app’s tile, unless they have it. Whether they do then. */
+  askForTile(): Promise<boolean>;
   /** All but this one. */
   installedApps(): Promise<InstalledApp[]>;
 }

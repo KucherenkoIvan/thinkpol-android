@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 
 /**
  * Keeps the holder's process: the notification that Android asks for, and a service that it
@@ -18,24 +19,38 @@ class Keep : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
-        startForeground(ID, notification(this, R.string.running), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startForeground(ON, notification(this, Vpn.shown ?: Status.STARTING, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        sayNothing(this)
         startService(Intent(this, Vpn::class.java))
         return START_STICKY
     }
 
     companion object {
-        private const val CHANNEL = "vpn"
-        private const val ID = 1
+        /** The service's own, which goes with it. */
+        private const val ON = 1
+        /** The one that stays after a disconnect. No process is there for it. */
+        private const val OFF = 2
 
-        fun say(context: Context, text: Int) =
-            context.getSystemService(NotificationManager::class.java).notify(ID, notification(context, text))
+        fun say(context: Context, status: Status) = manager(context).notify(ON, notification(context, status, true))
+        fun sayOff(context: Context, status: Status) = manager(context).notify(OFF, notification(context, status, false))
+        fun sayNothing(context: Context) = manager(context).cancel(OFF)
+        fun saysOff(context: Context) = manager(context).activeNotifications.any { it.id == OFF }
 
-        private fun notification(context: Context, text: Int) = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.vpn).setContentTitle(context.getString(text)).setOngoing(true)
-            .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .build()
+        private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
+
+        private fun notification(context: Context, status: Status, isOn: Boolean): Notification {
+            manager(context).createNotificationChannel(NotificationChannel("vpn", context.getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
+            val window = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val method = if (isOn) "Disconnect" else "Connect"
+            val isAllowed = isOn || isVpnAllowed(context)
+            val button = if (isAllowed) PendingIntent.getService(context, 0, Core.asking(context, method), PendingIntent.FLAG_IMMUTABLE) else window
+            return Notification.Builder(context, "vpn")
+                .setSmallIcon(R.drawable.vpn).setContentTitle(status.space.ifEmpty { context.getString(R.string.app_name) })
+                .setContentText(if (isAllowed) status.says else "VPN not allowed")
+                .setOngoing(isOn).setShowWhen(false).setContentIntent(window)
+                .addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.vpn), method, button).setAuthenticationRequired(isOn).build())
+                .build()
+        }
     }
 }
 

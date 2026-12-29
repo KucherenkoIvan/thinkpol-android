@@ -7,6 +7,7 @@ import { SCENES, Standin } from './standin';
 let mockAgent: Standin;
 const mockPhone = {
   askForVpn: jest.fn(async () => true),
+  askForTile: jest.fn(async () => false),
   installedApps: async () => [
     { app: 'org.example.mail', name: 'Mail' },
     { app: 'org.example.bank', name: 'Bank' },
@@ -542,4 +543,13 @@ test.each([
   await pass(1_100);
   expect(texts()).toContain('Internet through relay-home');
   expect(mockAgent.watched()).toEqual(['WatchStatus']);
+});
+
+test('the quick settings get the tile if the member says so', async () => {
+  await show('connected');
+  await press('Quick settings tile');
+  expect(texts()).not.toContain('Added');
+  mockPhone.askForTile.mockResolvedValueOnce(true);
+  await press('Quick settings tile');
+  expect(texts()).toContain('Added');
 });

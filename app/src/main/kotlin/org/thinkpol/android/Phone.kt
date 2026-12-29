@@ -1,7 +1,10 @@
 package org.thinkpol.android
 
 import android.app.Activity
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.VpnService
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Promise
@@ -32,6 +35,14 @@ class Phone(context: ReactApplicationContext) : NativePhoneSpec(context), Activi
         asked?.resolve(false)
         asked = promise
         activity.startActivityForResult(question, VPN)
+    }
+
+    override fun askForTile(promise: Promise) = reactApplicationContext.runOnUiQueueThread {
+        val c = reactApplicationContext
+        c.getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(c, Tile::class.java), c.getString(R.string.app_name),
+            Icon.createWithResource(c, R.drawable.vpn), c.mainExecutor) {
+            promise.resolve(it == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || it == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
+        }
     }
 
     /** Those of the system that the member can't open are there without a name. */
