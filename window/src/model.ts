@@ -259,7 +259,7 @@ export class Model {
   private outside(status: api.StatusJson): Look {
     const unheard = hasProblem(status, 'joining') ? 'JOIN_STATE_CONNECTING' : 'JOIN_STATE_UNSPECIFIED';
     const { eye, title, says = '' } = JOIN_LOOKS[this.join?.state ?? unheard];
-    const { joinCode = '', until } = this.join ?? {};
+    const { joinCode = '', until, failure = 'JOIN_FAILURE_UNSPECIFIED' } = this.join ?? {};
     const hasLink = this.link !== undefined;
     const form = hasLink || eye === 'shut';
     return {
@@ -268,7 +268,7 @@ export class Model {
       // Not one joining's end over another's form.
       says: hasLink ? '' : says,
       failure: this.failure,
-      lines: [],
+      lines: form ? [] : JOIN_FAILURES[failure],
       spaces: spacesOf(status),
       page: form ? { kind: 'join', hasLink } : { kind: 'joining', joinCode, until },
     };
@@ -362,6 +362,12 @@ const JOIN_LOOKS: Record<api.JoinStateJson, JoinLook> = {
   JOIN_STATE_USED: { ...IN_NO_SPACE, says: 'Another machine used the join link' },
   JOIN_STATE_DECLINED: { ...IN_NO_SPACE, says: 'Declined' },
   JOIN_STATE_ENDED: { ...IN_NO_SPACE, says: 'The join link has ended' },
+};
+
+const JOIN_FAILURES: Record<api.JoinFailureJson, string[]> = {
+  JOIN_FAILURE_UNSPECIFIED: [],
+  JOIN_FAILURE_UNREACHABLE: ['The other computer doesn’t answer'],
+  JOIN_FAILURE_NO_MAP: ['The space’s map doesn’t come'],
 };
 
 /** By names that tell them apart: a space’s id is beside a name that isn’t its alone. */
