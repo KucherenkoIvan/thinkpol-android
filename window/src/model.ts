@@ -366,7 +366,7 @@ const JOIN_LOOKS: Record<api.JoinStateJson, JoinLook> = {
 
 const JOIN_FAILURES: Record<api.JoinFailureJson, string[]> = {
   JOIN_FAILURE_UNSPECIFIED: [],
-  JOIN_FAILURE_UNREACHABLE: ['The other computer doesn’t answer'],
+  JOIN_FAILURE_UNREACHABLE: ['Can’t reach the space'],
   JOIN_FAILURE_NO_MAP: ['The space’s map doesn’t come'],
 };
 
