@@ -233,6 +233,14 @@ test('a link opens the form and the joining goes to its end', () => {
   model.joinMoved(progress('JOIN_STATE_WAITING'));
   expect(model.look(at(1))).toMatchObject({ title: 'Waiting for approval', page: { joinCode: '417 702' } });
 
+  const lines = (failure: api.JoinFailureJson) => {
+    model.joinMoved({ ...progress('JOIN_STATE_APPROVED'), failure });
+    expect(model.look(at(1)).title).toBe('Approved');
+    return model.look(at(1)).lines;
+  };
+  expect(lines('JOIN_FAILURE_UNREACHABLE')).toHaveLength(1);
+  expect(lines('JOIN_FAILURE_NO_MAP')).not.toEqual(lines('JOIN_FAILURE_UNREACHABLE'));
+  expect(lines('JOIN_FAILURE_UNSPECIFIED')).toEqual([]);
   model.joinMoved(progress('JOIN_STATE_JOINED'));
   model.joinEnded();
   expect(model.joins()).toBe(false);

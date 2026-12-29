@@ -596,6 +596,13 @@ export declare type JoinProgress = Message<"thinkpol.localapi.v1.JoinProgress"> 
    * @generated from field: google.protobuf.Timestamp until = 3;
    */
   until?: Timestamp | undefined;
+
+  /**
+   * What the last try failed with; the joining goes on by itself.
+   *
+   * @generated from field: thinkpol.localapi.v1.JoinFailure failure = 4;
+   */
+  failure: JoinFailure;
 };
 
 /**
@@ -621,6 +628,13 @@ export declare type JoinProgressJson = {
    * @generated from field: google.protobuf.Timestamp until = 3;
    */
   until?: TimestampJson;
+
+  /**
+   * What the last try failed with; the joining goes on by itself.
+   *
+   * @generated from field: thinkpol.localapi.v1.JoinFailure failure = 4;
+   */
+  failure?: JoinFailureJson;
 };
 
 /**
@@ -6276,6 +6290,40 @@ export declare type PublicListenerJson = {
  * Use `create(PublicListenerSchema)` to create a new message.
  */
 export declare const PublicListenerSchema: GenMessage<PublicListener, {jsonType: PublicListenerJson}>;
+
+/**
+ * @generated from enum thinkpol.localapi.v1.JoinFailure
+ */
+export enum JoinFailure {
+  /**
+   * @generated from enum value: JOIN_FAILURE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The link's server, or home computer, doesn't answer.
+   *
+   * @generated from enum value: JOIN_FAILURE_UNREACHABLE = 1;
+   */
+  UNREACHABLE = 1,
+
+  /**
+   * It is reached, and the first map doesn't come through the tunnel.
+   *
+   * @generated from enum value: JOIN_FAILURE_NO_MAP = 2;
+   */
+  NO_MAP = 2,
+}
+
+/**
+ * @generated from enum thinkpol.localapi.v1.JoinFailure
+ */
+export declare type JoinFailureJson = "JOIN_FAILURE_UNSPECIFIED" | "JOIN_FAILURE_UNREACHABLE" | "JOIN_FAILURE_NO_MAP";
+
+/**
+ * Describes the enum thinkpol.localapi.v1.JoinFailure.
+ */
+export declare const JoinFailureSchema: GenEnum<JoinFailure, JoinFailureJson>;
 
 /**
  * @generated from enum thinkpol.localapi.v1.JoinState
