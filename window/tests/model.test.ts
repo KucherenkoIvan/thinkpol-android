@@ -41,7 +41,7 @@ test.each([
   ['connected', 'open', 'Internet through relay-home'],
   ['disconnected', 'shut', 'Not connected'],
   ['connecting', 'busy', 'Connecting…'],
-  ['no server answers', 'alarm', 'No server answers'],
+  ['no answer', 'alarm', 'No answer from the space'],
   ['lan', 'open', 'LAN'],
   ['no space', 'shut', ''],
   ['reaching', 'wait', ''],
@@ -192,10 +192,10 @@ test('a pick for the only server is connecting before it is no answer', () => {
   model.done(model.begin(pick({ order: ['udp'] })), silent(), at(1));
   expect(model.look(at(1)).says).toBe('Connecting…');
   model.heard(silent(), at(12));
-  expect(model.look(at(12)).says).toBe('No server answers');
+  expect(model.look(at(12)).says).toBe('No answer from the space');
   // Nothing is on its way up after an Off.
   model.done(model.begin(pick({ off: true })), silent(), at(13));
-  expect(model.look(at(13)).says).toBe('No server answers');
+  expect(model.look(at(13)).says).toBe('No answer from the space');
 });
 
 test('a server that is off has no line', () => {

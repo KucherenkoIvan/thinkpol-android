@@ -420,6 +420,19 @@ export declare type JoinRequest = Message<"thinkpol.localapi.v1.JoinRequest"> & 
    * @generated from field: bool kill_switch = 5;
    */
   killSwitch: boolean;
+
+  /**
+   * What the member had chosen (Status.sources) before the machine left the link's space to
+   * join it anew: chosen again once it has joined, as Leave may forget it.
+   *
+   * @generated from field: optional bool connect_on_boot = 6;
+   */
+  connectOnBoot?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool allow_local_network = 7;
+   */
+  allowLocalNetwork?: boolean | undefined;
 };
 
 /**
@@ -459,6 +472,19 @@ export declare type JoinRequestJson = {
    * @generated from field: bool kill_switch = 5;
    */
   killSwitch?: boolean;
+
+  /**
+   * What the member had chosen (Status.sources) before the machine left the link's space to
+   * join it anew: chosen again once it has joined, as Leave may forget it.
+   *
+   * @generated from field: optional bool connect_on_boot = 6;
+   */
+  connectOnBoot?: boolean;
+
+  /**
+   * @generated from field: optional bool allow_local_network = 7;
+   */
+  allowLocalNetwork?: boolean;
 };
 
 /**

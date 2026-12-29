@@ -6,7 +6,7 @@ import { Head, Space } from './Space';
 import { askToLeave, Spaces } from './Spaces';
 import { Store } from './store';
 
-const IN_ALREADY = ' It is in the space already, and a link that was used before won’t bring it back.';
+const JOINS_AGAIN = 'This phone joins again as a new device.';
 
 export function App() {
   const [store] = useState(() => new Store());
@@ -41,7 +41,7 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
         <Join
           hasLink={page.hasLink}
           lines={look.says ? [look.says, ...refusal] : refusal}
-          onJoin={form => store.join(form, (space, onLeave) => askToLeave(space, onLeave, IN_ALREADY))}
+          onJoin={form => store.join(form, (space, onLeave) => askToLeave(space, onLeave, JOINS_AGAIN))}
           onCancel={() => store.turned()}
         >
           {instead}

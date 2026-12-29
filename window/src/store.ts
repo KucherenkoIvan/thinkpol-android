@@ -157,8 +157,11 @@ export class Store {
       },
       failure => {
         const space = this.model.isIn(failure);
-        if (space) askToLeave(space, id => this.leave(id, () => this.join(request, askToLeave)));
-        else this.model.failed(failure);
+        if (!space) return this.model.failed(failure);
+        askToLeave(space, id => {
+          const again = this.model.rejoinRequest(request);
+          this.leave(id, () => this.join(again, askToLeave));
+        });
       },
     );
   }

@@ -24,7 +24,7 @@ class LookTest {
 
     @Test fun upWithNoWayOut() {
         val silent = listOf(health("DOWN", "no_link_up"), """"reach": {"entryNodes": 2}""")
-        silent.forEach { assertEquals("No server answers", says(it)) }
+        silent.forEach { assertEquals("No answer from the space", says(it)) }
         val exit = health("DOWN", "exit_node_no_handshake")
         assertEquals("The exit node doesn’t answer", says(exit))
         assertEquals("The space can’t do this split tunnel", says(health("DEGRADED", "a_small_one", "split_tunnel_unavailable")))

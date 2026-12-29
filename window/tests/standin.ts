@@ -79,7 +79,7 @@ export const SCENES: Record<string, Scene> = {
   connected: { status: connected() },
   disconnected: { status: { ...connected(), connection: 'CONNECTION_STATE_STOPPED' } },
   connecting: { status: { ...connected(), connection: 'CONNECTION_STATE_STARTING' } },
-  'no server answers': { status: silent() },
+  'no answer': { status: silent() },
   'at rest': { status: resting() },
   links: { status: links() },
   lan: { status: { ...connected(), mode: 'MODE_LAN', exit: '' } },

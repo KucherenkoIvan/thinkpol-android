@@ -211,6 +211,12 @@ export class Model {
     return code === 'already_in_space' ? spacesOf(this.status ?? {}).find(({ id }) => details.includes(id)) : undefined;
   }
 
+  /** The request with what the member chose for the phone, which leaving a space may forget. */
+  rejoinRequest(request: api.JoinRequestJson): api.JoinRequestJson {
+    const { sources, connectOnBoot = false } = this.status ?? {};
+    return sources?.connect_on_boot === 'member' ? { ...request, connectOnBoot } : request;
+  }
+
   /** On its way to another space or to none. */
   isMoving(): boolean {
     return this.move !== undefined;
@@ -322,7 +328,7 @@ export class Model {
     const blocks = (problem: string) => down || (problem === 'split_tunnel_unavailable' && !lan);
     const worst = status.health?.problems?.find(blocks);
     if (this.firstAnswerDue && (isSilent(status) || worst)) return connecting;
-    if (isSilent(status)) return { eye: 'alarm', says: 'No server answers' };
+    if (isSilent(status)) return { eye: 'alarm', says: 'No answer from the space' };
     if (worst) return { eye: 'alarm', says: problemText(worst) };
     if (lan) return { eye: 'open', says: 'LAN' };
     return { eye: 'open', says: status.exit ? `Internet through ${status.exit}` : 'Connected' };

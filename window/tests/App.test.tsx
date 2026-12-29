@@ -96,7 +96,7 @@ const type = (label: string, text: string) => settle(() => field(label).props.on
 
 test.each([
   ['connected', ['home', 'Internet through relay-home', 'udp, 14 ms', 'reality, 48 ms', 'Always-on VPN']],
-  ['no server answers', ['No server answers', 'no answer']],
+  ['no answer', ['No answer from the space', 'no answer']],
   ['at rest', ['Internet through relay-home', 'at rest']],
   ['links', ['at rest', 'connecting…', 'not used yet', 'no answer']],
   ['no space', ['Join a space', 'Join link', 'Reach other machines', 'Internet through the space']],
@@ -446,6 +446,8 @@ test.each([
   ['another space', 'office', 'bbbbbbbb22'],
 ])('a link to %s the phone is in joins it anew', async (_, name, id) => {
   await show('connected');
+  Object.assign(mockAgent.status, { connectOnBoot: true, sources: { connect_on_boot: 'member' } });
+  await settle(() => mockAgent.tell());
   const ask = jest.spyOn(Alert, 'alert').mockReturnValue();
   const answer = (text: string) => settle(() => ask.mock.lastCall![2]!.find(b => b.text === text)!.onPress?.());
   await settle(() => openLink({ url: 'thinkpol://join/again' }));
@@ -466,8 +468,8 @@ test.each([
     await settle(() => mockAgent.play('no space'));
   }
   await pass(AWAY);
-  const join = ['Join', { link: 'thinkpol://join/again', name: 'pixel-9', lan: true, tunnel: true }];
-  expect(mockAgent.calls).toEqual([join, ['Leave', { spaceId: id }], join]);
+  const form = { link: 'thinkpol://join/again', name: 'pixel-9', lan: true, tunnel: true };
+  expect(mockAgent.calls).toEqual([['Join', form], ['Leave', { spaceId: id }], ['Join', { ...form, connectOnBoot: true }]]);
   expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702']));
   expect(texts()).not.toContain(name);
 });

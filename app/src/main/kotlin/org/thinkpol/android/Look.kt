@@ -46,7 +46,7 @@ data class Look(val space: String, val says: String) {
             val exit = clean(s.optString("exit"))
             return when {
                 isNew && (isSilent || worst != null) -> CONNECTING
-                isSilent -> "No server answers"
+                isSilent -> "No answer from the space"
                 worst != null -> WORDS[worst] ?: worst.replace('_', ' ').replaceFirstChar(Char::uppercase)
                 isLan -> "LAN"
                 exit.isNotEmpty() -> "Internet through $exit"
