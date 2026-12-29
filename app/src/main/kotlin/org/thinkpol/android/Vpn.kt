@@ -1,5 +1,6 @@
 package org.thinkpol.android
 
+import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -20,6 +21,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
+import android.os.Process
 import android.os.RemoteException
 import android.os.SystemClock
 import java.net.Inet4Address
@@ -33,29 +35,39 @@ import org.json.JSONObject
  * is away the TUN stays open, so traffic waits for the next one and doesn't go around.
  */
 class Vpn : VpnService() {
-    private companion object {
+    companion object {
+        /** What the notification and the tile say, null while no VPN is asked for. */
+        @Volatile var shown: Look? = null
+            private set
+
         /** Google's push keeps one connection open for the whole phone, and drops it with every VPN. */
-        const val GOOGLE_PUSH = "com.google.android.gms"
+        private const val GOOGLE_PUSH = "com.google.android.gms"
         /**
          * Downloads for the other apps, each over the network of the one that asked. So it is in
          * every VPN for some apps, also where none of them is on the phone: Android takes no app
          * at all for every one.
          */
-        const val DOWNLOADS = "com.android.providers.downloads"
-        const val SHORT_LIFE_MS = 5_000L
-        const val LONGEST_WAIT_MS = 30_000L
+        private const val DOWNLOADS = "com.android.providers.downloads"
+        private const val SHORT_LIFE_MS = 5_000L
+        private const val LONGEST_WAIT_MS = 30_000L
         /** Android doesn't say when a process it was only just starting has died, nor start it again. */
-        const val LATEST_START_MS = 15_000L
+        private const val LATEST_START_MS = 15_000L
         /** In case the core dies meanwhile: it has a minute at most. */
-        const val AWAKE_MS = 65_000L
+        private const val AWAKE_MS = 65_000L
+        /** A VPN just made has this long until a missing answer counts, as in window/src/model.ts. */
+        private const val FIRST_ANSWER_MS = 10_000L
+        private const val FOLLOW_AGAIN_MS = 1_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private var core: ICore? = null
+    @Volatile private var core: ICore? = null
     private var tun: ParcelFileDescriptor? = null
     private var vpn = ""
     /** Whom Android made it for: not one of its apps that is installed later. */
     private var made: Map<String, Int>? = null
+    /** When it was last made, or began to be. */
+    private var newSince = 0L
+    private var follows: IReply? = null
     /** Tells a core of the phone's network, once Android has said it. */
     private var network: ((ICore) -> Unit)? = null
     private var bound = false
@@ -66,7 +78,6 @@ class Vpn : VpnService() {
         override fun setUp(vpn: String): ParcelFileDescriptor = synchronized(this@Vpn) {
             val isForAll = covered(vpn).orEmpty().all { (app, uid) -> made?.get(app) == uid }
             if (tun == null || vpn != this@Vpn.vpn || !isForAll) establish(vpn)
-            Keep.say(this@Vpn, R.string.running)
             tun!!.dup()
         }
 
@@ -88,7 +99,8 @@ class Vpn : VpnService() {
                 // First: a call that the core still answers may be waiting for a holder.
                 c.attach(holder)
                 network?.invoke(c)
-                if (!getSystemService(PowerManager::class.java).isInteractive) rest(true)
+                if (!isUsed()) rest(true)
+                follow(isUsed())
             } catch (_: RemoteException) { /* onServiceDisconnected comes */ }
         }
 
@@ -104,7 +116,7 @@ class Vpn : VpnService() {
         main.removeCallbacks(late)
         unbind()
         wait = if (SystemClock.elapsedRealtime() - boundAt > SHORT_LIFE_MS) 0 else (wait * 2).coerceIn(200, LONGEST_WAIT_MS)
-        if (wait > 0) Keep.say(this, R.string.failing)
+        if (wait > 0) shown?.let { show(it.copy(says = "Not running")) }
         main.postDelayed(::bind, wait)
     }
 
@@ -143,6 +155,7 @@ class Vpn : VpnService() {
         tun = opened
         vpn = json
         made = covered
+        newSince = SystemClock.elapsedRealtime()
     }
 
     /** The apps on this phone that the VPN is for, null for every app. This one and Google's push stay outside. */
@@ -185,7 +198,44 @@ class Vpn : VpnService() {
     }
 
     private val screen = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = rest(intent.action == Intent.ACTION_SCREEN_OFF)
+        override fun onReceive(context: Context, intent: Intent) {
+            val isOff = intent.action == Intent.ACTION_SCREEN_OFF
+            rest(isOff)
+            follow(!isOff)
+        }
+    }
+
+    private fun isUsed() = getSystemService(PowerManager::class.java).isInteractive
+
+    /** Follows the agent's status while a VPN is asked for, and only with the screen on: nobody looks otherwise, and the phone may sleep. */
+    private fun follow(on: Boolean): Unit = synchronized(this) {
+        try { follows?.let { core?.unwatch(it) } } catch (_: RemoteException) { }
+        follows = null
+        val c = core
+        if (!on || c == null || shown == null) return
+        val to = object : IReply.Stub() {
+            override fun next(message: String) = synchronized(this@Vpn) {
+                val isNew = SystemClock.elapsedRealtime() - newSince < FIRST_ANSWER_MS
+                if (follows === this) Look.of(message, isNew)?.let(::show)
+            }
+            /** The agent goes on in another space, say. */
+            override fun end(error: String) { main.postDelayed({ if (follows === this) follow(true) }, FOLLOW_AGAIN_MS) }
+        }
+        follows = to
+        try { c.watch("WatchStatus", "{}", to) } catch (_: RemoteException) { }
+    }
+
+    private fun begin() {
+        newSince = SystemClock.elapsedRealtime()
+        shown = Look.STARTING
+        Tile.changed()
+    }
+
+    private fun show(look: Look) {
+        if (look == shown) return
+        shown = look
+        Keep.say(this, look)
+        Tile.changed()
     }
 
     /** Keeps the phone awake until its links are suspended: one that it falls asleep with is lost to it. */
@@ -206,6 +256,7 @@ class Vpn : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        begin()
         getSystemService(ConnectivityManager::class.java).registerBestMatchingNetworkCallback(
             NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), networks, main)
@@ -217,7 +268,10 @@ class Vpn : VpnService() {
         // Always-on VPN starts this one alone.
         if (intent?.action == SERVICE_INTERFACE) startForegroundService(Intent(this, Keep::class.java))
         // Android may keep this one after stop(), when the core has already let go of it.
+        if (shown == null) begin()
+        // A core that wants no VPN stops this one again.
         try { core?.attach(holder) } catch (_: RemoteException) { /* onServiceDisconnected comes */ }
+        follow(isUsed())
         return START_NOT_STICKY
     }
 
@@ -225,9 +279,16 @@ class Vpn : VpnService() {
     override fun onRevoke() {
         val done = object : IReply.Stub() {
             override fun next(message: String) { main.post { stop() } }
-            override fun end(error: String) { main.post { stop() } }
+            override fun end(error: String) { main.post(::ended) }
         }
-        try { core?.call("Disconnect", "{}", done) ?: stop() } catch (_: RemoteException) { stop() }
+        try { core?.call("Disconnect", "{}", done) ?: ended() } catch (_: RemoteException) { ended() }
+    }
+
+    /** Without the agent, which says so itself otherwise. */
+    private fun ended() {
+        val space = shown?.space
+        stop()
+        if (space != null) Keep.sayOff(this, Look(space, Look.NOT_CONNECTED))
     }
 
     private fun stop() {
@@ -235,13 +296,17 @@ class Vpn : VpnService() {
             tun?.close()
             tun = null
             vpn = ""
+            follow(false)
+            shown = null
         }
+        Tile.changed()
         stopService(Intent(this, Keep::class.java))
         stopSelf()
     }
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        follow(false)
         unbind()
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networks)
         unregisterReceiver(screen)
@@ -249,6 +314,10 @@ class Vpn : VpnService() {
         super.onDestroy()
     }
 }
+
+/** Whether Android would let the app be the VPN. VpnService.prepare() would end another app's by asking. */
+fun isVpnAllowed(context: Context) = context.getSystemService(AppOpsManager::class.java)
+    .checkOpNoThrow("android:activate_vpn", Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 
 /** The apps in a description of a VPN. */
 fun apps(vpn: String): Set<String> {

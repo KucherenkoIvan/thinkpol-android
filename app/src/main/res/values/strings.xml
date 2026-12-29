@@ -2,6 +2,4 @@
 <resources>
     <string name="app_name">thinkpol</string>
     <string name="channel">VPN</string>
-    <string name="failing">The agent keeps stopping, traffic waits</string>
-    <string name="running">The VPN is on</string>
 </resources>

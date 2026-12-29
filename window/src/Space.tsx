@@ -40,6 +40,7 @@ type Open = 'spaces' | 'exit' | 'split tunnel' | 'addresses' | 'apps' | { nodeId
 
 export function Space({ look, spaces, controls, act, onRefresh, onTurn, onLeave }: SpaceProps) {
   const [open, setOpen] = useState<Open>();
+  const [hasTile, setHasTile] = useState(false);
   const turn = (to?: Open) => {
     onTurn();
     setOpen(to);
@@ -123,6 +124,7 @@ export function Space({ look, spaces, controls, act, onRefresh, onTurn, onLeave 
           onChange={on => act({ method: 'SetConnectOnBoot', request: { on }, shows: c => (c.connectOnBoot = on) })}
         />
         <Row label="Always-on VPN" onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')} />
+        <Row role="button" label="Quick settings tile" value={hasTile ? 'Added' : undefined} onPress={() => Phone.askForTile().then(setHasTile)} />
       </Card>
       <Card>
         <Row role="button" label={`Leave ${space.name}…`} onPress={() => askToLeave(space, onLeave)} />

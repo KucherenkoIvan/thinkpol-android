@@ -38,6 +38,8 @@ android {
             keyPassword = System.getenv("THINKPOL_KEYSTORE_PASSWORD")
         }
     }
+    // The only one that is built.
+    testBuildType = "release"
     buildTypes { release { signingConfig = signingConfigs.release } }
 }
 
@@ -45,4 +47,6 @@ dependencies {
     implementation(files("libs/agent.aar"))
     implementation("com.facebook.react:react-android")
     implementation("com.facebook.react:hermes-android")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Android's own is only a stub off the phone
 }
