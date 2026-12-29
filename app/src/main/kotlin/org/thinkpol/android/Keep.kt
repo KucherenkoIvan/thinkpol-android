@@ -20,7 +20,6 @@ class Keep : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(ON, notification(this, Vpn.shown ?: Status.STARTING, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        sayNothing(this)
         startService(Intent(this, Vpn::class.java))
         return START_STICKY
     }
@@ -60,7 +59,8 @@ class Keep : Service() {
  */
 class Began : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED))
-            context.startForegroundService(Intent(context, Keep::class.java))
+        if (intent.action !in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
+        Keep.sayNothing(context)
+        context.startForegroundService(Intent(context, Keep::class.java))
     }
 }

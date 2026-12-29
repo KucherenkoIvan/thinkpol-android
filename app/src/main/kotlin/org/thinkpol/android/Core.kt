@@ -61,6 +61,7 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
 
     /** While a VPN is wanted this runs unbound: a holder that dies is the only one bound, with the window closed. */
     private fun keep() = synchronized(lock) {
+        if (wanted != true) Keep.sayNothing(this)
         wanted = true
         main.removeCallbacks(idle)
         if (!started) startService(Intent(this, Core::class.java))

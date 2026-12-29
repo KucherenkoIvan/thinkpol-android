@@ -63,7 +63,8 @@ class Vpn : VpnService() {
     private var vpn = ""
     /** Whom Android made it for: not one of its apps that is installed later. */
     private var made: Map<String, Int>? = null
-    private var madeAt = Long.MIN_VALUE / 2
+    /** When it was last made, or began to be. */
+    private var newSince = 0L
     private var follows: IReply? = null
     /** Tells a core of the phone's network, once Android has said it. */
     private var network: ((ICore) -> Unit)? = null
@@ -152,7 +153,7 @@ class Vpn : VpnService() {
         tun = opened
         vpn = json
         made = covered
-        madeAt = SystemClock.elapsedRealtime()
+        newSince = SystemClock.elapsedRealtime()
     }
 
     /** The apps on this phone that the VPN is for, null for every app. This one and Google's push stay outside. */
@@ -212,7 +213,7 @@ class Vpn : VpnService() {
         if (!on || c == null) return
         val to = object : IReply.Stub() {
             override fun next(message: String) = synchronized(this@Vpn) {
-                val isNew = SystemClock.elapsedRealtime() - madeAt < FIRST_ANSWER_MS
+                val isNew = SystemClock.elapsedRealtime() - newSince < FIRST_ANSWER_MS
                 if (follows === this) Status.of(message, isNew)?.let(::show)
             }
             /** The agent goes on in another space, say. */
@@ -220,6 +221,12 @@ class Vpn : VpnService() {
         }
         follows = to
         try { c.watch("WatchStatus", "{}", to) } catch (_: RemoteException) { }
+    }
+
+    private fun begin() {
+        newSince = SystemClock.elapsedRealtime()
+        shown = Status.STARTING
+        Tile.changed()
     }
 
     private fun show(status: Status) {
@@ -247,8 +254,7 @@ class Vpn : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
-        shown = Status.STARTING
-        Tile.changed()
+        begin()
         getSystemService(ConnectivityManager::class.java).registerBestMatchingNetworkCallback(
             NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), networks, main)
@@ -262,8 +268,7 @@ class Vpn : VpnService() {
         // Android may keep this one after stop(), when the core has already let go of it.
         try { core?.attach(holder) } catch (_: RemoteException) { /* onServiceDisconnected comes */ }
         if (shown == null) {
-            shown = Status.STARTING
-            Tile.changed()
+            begin()
             follow(isUsed())
         }
         return START_NOT_STICKY

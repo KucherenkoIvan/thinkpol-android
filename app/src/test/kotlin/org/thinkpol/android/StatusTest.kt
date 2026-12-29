@@ -14,6 +14,8 @@ class StatusTest {
     @Test fun notUp() = mapOf("STOPPED" to "Not connected", "STARTING" to "Connecting…", "RETRYING" to "Can’t connect", "REMOVED" to "Removed from the space", "NEW" to "Unknown state")
         .forEach { (state, words) -> assertEquals(Status("home", words), of(""""connection": "CONNECTION_STATE_$state"""")) }
 
+    @Test fun onItsWayUp() = assertEquals("Connecting…", of(""""connection": "CONNECTION_STATE_STOPPED"""", isNew = true)!!.says)
+
     @Test fun up() {
         assertEquals("Connected", says(""""reach": {"entryNodes": 2, "entryNodesUp": 1}"""))
         assertEquals("Internet through relay", says(health("DEGRADED", "neighbor_down")))

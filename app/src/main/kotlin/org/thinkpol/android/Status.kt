@@ -18,7 +18,7 @@ data class Status(val space: String, val says: String) {
         private const val NO_SPLIT_TUNNEL = "split_tunnel_unavailable"
         private val WORDS = mapOf(EXIT_SILENT to "The exit node doesn’t answer", NO_SPLIT_TUNNEL to "The space can’t do this split tunnel")
 
-        /** From an answer of the agent's; `isNew` is a VPN just made, whose links had no time to answer. Null in no space. */
+        /** From an answer of the agent's; `isNew` is a VPN that is being made or just was, so its links had no time to answer. Null in no space. */
         fun of(answer: String, isNew: Boolean = false): Status? {
             val s = JSONObject(answer).optJSONObject("status") ?: JSONObject()
             return if (s.optString("spaceId").isEmpty()) null else Status(clean(s.optString("spaceName")), says(s, isNew))
@@ -26,7 +26,8 @@ data class Status(val space: String, val says: String) {
 
         private fun says(s: JSONObject, isNew: Boolean): String {
             when (s.optString("connection")) {
-                "CONNECTION_STATE_STOPPED" -> return NOT_CONNECTED
+                // It says so until a start is over.
+                "CONNECTION_STATE_STOPPED" -> return if (isNew) CONNECTING else NOT_CONNECTED
                 "CONNECTION_STATE_REMOVED" -> return "Removed from the space"
                 "CONNECTION_STATE_STARTING" -> return CONNECTING
                 "CONNECTION_STATE_RETRYING" -> return "Can’t connect"
