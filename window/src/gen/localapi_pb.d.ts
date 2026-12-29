@@ -423,7 +423,7 @@ export declare type JoinRequest = Message<"thinkpol.localapi.v1.JoinRequest"> & 
 
   /**
    * What the member had chosen (Status.sources) before the machine left the link's space to
-   * join it anew: chosen again once it has joined, as Leave may forget it.
+   * join it anew: chosen again at once, as Leave may have forgotten it.
    *
    * @generated from field: optional bool connect_on_boot = 6;
    */
@@ -475,7 +475,7 @@ export declare type JoinRequestJson = {
 
   /**
    * What the member had chosen (Status.sources) before the machine left the link's space to
-   * join it anew: chosen again once it has joined, as Leave may forget it.
+   * join it anew: chosen again at once, as Leave may have forgotten it.
    *
    * @generated from field: optional bool connect_on_boot = 6;
    */
