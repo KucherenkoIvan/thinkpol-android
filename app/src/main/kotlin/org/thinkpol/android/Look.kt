@@ -1,27 +1,28 @@
 package org.thinkpol.android
 
-import android.app.AppOpsManager
-import android.content.Context
-import android.os.Process
 import org.json.JSONObject
 
 /** What the notification and the tile show: the space's name and its state, in the words of window/src/model.ts and words.ts. */
-data class Status(val space: String, val says: String) {
+data class Look(val space: String, val says: String) {
     companion object {
         const val CONNECTING = "Connecting…"
         const val NOT_CONNECTED = "Not connected"
 
         /** Before the agent has said anything. */
-        val STARTING = Status("", "Starting…")
+        val STARTING = Look("", "Starting…")
 
         private const val EXIT_SILENT = "exit_node_no_handshake"
         private const val NO_SPLIT_TUNNEL = "split_tunnel_unavailable"
-        private val WORDS = mapOf(EXIT_SILENT to "The exit node doesn’t answer", NO_SPLIT_TUNNEL to "The space can’t do this split tunnel")
+        private val WORDS = mapOf(
+            EXIT_SILENT to "The exit node doesn’t answer", NO_SPLIT_TUNNEL to "The space can’t do this split tunnel",
+            "route_table_not_enforced" to "Traffic may go around the tunnel", "apply_failed" to "Settings not applied",
+            "isolation_mismatch" to "The space has this phone as a server",
+        )
 
         /** From an answer of the agent's; `isNew` is a VPN that is being made or just was, so its links had no time to answer. Null in no space. */
-        fun of(answer: String, isNew: Boolean = false): Status? {
+        fun of(answer: String, isNew: Boolean = false): Look? {
             val s = JSONObject(answer).optJSONObject("status") ?: JSONObject()
-            return if (s.optString("spaceId").isEmpty()) null else Status(clean(s.optString("spaceName")), says(s, isNew))
+            return if (s.optString("spaceId").isEmpty()) null else Look(clean(s.optString("spaceName")), says(s, isNew))
         }
 
         private fun says(s: JSONObject, isNew: Boolean): String {
@@ -57,7 +58,3 @@ data class Status(val space: String, val says: String) {
         private fun clean(text: String) = text.filterNot { it.category in setOf(CharCategory.CONTROL, CharCategory.FORMAT) }.trim().take(100)
     }
 }
-
-/** Whether Android would let the app be the VPN. VpnService.prepare() would end another app's by asking. */
-fun isVpnAllowed(context: Context) = context.getSystemService(AppOpsManager::class.java)
-    .checkOpNoThrow("android:activate_vpn", Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED

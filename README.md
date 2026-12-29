@@ -10,7 +10,7 @@ The agent of [thinkpol-vpn](https://github.com/KucherenkoIvan/thinkpol-vpn) on a
 | `:holder` | Kotlin, `Vpn.kt`, `Keep.kt` and `Tile.kt` | Android's VPN, the notification, the quick settings tile, the phone's networks |
 | `:core` | the agent, thinkpol-vpn's `mobile/` | the node: its keys, links and routing |
 
-The window calls the agent's local API by method name, in protobuf's JSON (`window/src/NativeAgent.ts`), so nothing here knows what a call means. The core makes no VPN itself: it describes one and the holder has Android make it.
+The window calls the agent's local API by method name, in protobuf's JSON (`window/src/NativeAgent.ts`), so what a call means is known only to the window, but for connecting, disconnecting and the status, which the notification and the tile have too (`Look.kt`). The core makes no VPN itself: it describes one and the holder has Android make it.
 
 While the core is away the holder keeps the VPN open, so traffic waits and doesn't go around; the core keeps a copy for a holder that dies. If both die at once, the VPN is gone until Android starts one of them again, which takes 1 to 11 seconds. Traffic also goes around it between the phone's start and the app's, for a moment while the app is updated, and for a fraction of a second when a new VPN replaces the old, as in a switch to another space. "Block connections without VPN" in Android's settings covers all of that, but for some 15 ms.
 

@@ -59,6 +59,12 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
     private var started = false
     private val idle = Runnable { synchronized(lock) { if (wanted == false) { started = false; stopSelf() } } }
 
+    /** From now, not from an earlier call. */
+    private fun endLater() {
+        main.removeCallbacks(idle)
+        main.postDelayed(idle, IDLE_MS)
+    }
+
     /** While a VPN is wanted this runs unbound: a holder that dies is the only one bound, with the window closed. */
     private fun keep() = synchronized(lock) {
         if (wanted != true) Keep.sayNothing(this)
@@ -101,7 +107,7 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
         main.removeCallbacks(idle)
         asked.execute {
             answer(method, "{}", intent.extras?.getBinder(REPLY)?.let(IReply.Stub::asInterface))
-            main.postDelayed(idle, IDLE_MS)
+            endLater()
         }
         return START_NOT_STICKY
     }
@@ -125,9 +131,6 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
                 return made.detachFd().toLong()
             } catch (_: RemoteException) {
                 gone(h)
-            } catch (e: IllegalStateException) { // Android gives the app no VPN
-                takeDown()
-                throw e
             }
         }
     }
@@ -153,17 +156,20 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
             holder.also { holder = null } to was
         }
         try { h?.takeDown() } catch (_: RemoteException) { /* and its VPN with it */ }
-        main.postDelayed(idle, IDLE_MS)
+        endLater()
         // One that is there already may be of a space that the phone has left or switched from.
         if (wasWanted || Keep.saysOff(this)) thread { sayOff() }
     }
 
     /** The notification that stays after a disconnect, once the agent has said for which space. */
     private fun sayOff() {
-        val status = try { Status.of(agent.call("GetStatus", "{}")) } catch (_: Exception) { return }
+        val look = try { Look.of(agent.call("GetStatus", "{}")) } catch (_: Exception) {
+            if (Keep.saysOff(this)) return // the agent ends
+            Look("", Look.NOT_CONNECTED)
+        }
         synchronized(lock) {
             if (wanted != false) return
-            if (status == null) Keep.sayNothing(this) else Keep.sayOff(this, status)
+            if (look == null) Keep.sayNothing(this) else Keep.sayOff(this, look)
         }
     }
 

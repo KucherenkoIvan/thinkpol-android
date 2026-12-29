@@ -8,12 +8,11 @@ import android.os.Build
 import android.os.Process
 import android.service.quicksettings.Tile as State
 import android.service.quicksettings.TileService
-import org.json.JSONObject
 
 /** The tile in the quick settings. In the holder's process, whose state it shows while the menu is open. */
 class Tile : TileService() {
     companion object {
-        private var open: Tile? = null
+        @Volatile private var open: Tile? = null
 
         /** The state is another one now. From any thread. */
         fun changed() { open?.run { mainExecutor.execute(::draw) } }
@@ -24,6 +23,7 @@ class Tile : TileService() {
 
     override fun onStartListening() {
         open = this
+        isAsked = false // a core that died never answered
         // A holder that was killed is started again by Android too, but up to 11 s later.
         if (Vpn.shown == null && hasVpn()) startForegroundService(Intent(this, Keep::class.java))
         draw()
@@ -42,15 +42,18 @@ class Tile : TileService() {
 
     private fun draw() {
         val tile = qsTile ?: return
-        val status = Vpn.shown
-        tile.state = if (status != null || isAsked) State.STATE_ACTIVE else State.STATE_INACTIVE
-        tile.subtitle = if (isAsked) Status.CONNECTING else status?.says ?: Status.NOT_CONNECTED
+        val look = Vpn.shown
+        tile.state = if (look != null || isAsked) State.STATE_ACTIVE else State.STATE_INACTIVE
+        tile.subtitle = look?.says ?: if (isAsked) Look.CONNECTING else Look.NOT_CONNECTED
         tile.updateTile()
     }
 
     /** Does what the tile showed when it was tapped. */
     override fun onClick() {
-        if (qsTile.state == State.STATE_ACTIVE) return unlockAndRun { startService(Core.asking(this, "Disconnect")) }
+        if (qsTile.state == State.STATE_ACTIVE) return unlockAndRun {
+            startService(Core.asking(this, "Disconnect"))
+            answered()
+        }
         if (!isVpnAllowed(this)) return openWindow()
         isAsked = true
         draw()
@@ -58,7 +61,7 @@ class Tile : TileService() {
             override fun next(message: String) = mainExecutor.execute { answered() }
             override fun end(error: String) = mainExecutor.execute {
                 answered()
-                if (JSONObject(error).optString("code") == "no_space") openWindow()
+                if (Vpn.shown == null) openWindow() // in no space, say
             }
         }))
     }

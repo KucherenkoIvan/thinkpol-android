@@ -19,7 +19,7 @@ class Keep : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(ON, notification(this, Vpn.shown ?: Status.STARTING, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startForeground(ON, notification(this, Vpn.shown ?: Look.STARTING, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         startService(Intent(this, Vpn::class.java))
         return START_STICKY
     }
@@ -30,22 +30,22 @@ class Keep : Service() {
         /** The one that stays after a disconnect. No process is there for it. */
         private const val OFF = 2
 
-        fun say(context: Context, status: Status) = manager(context).notify(ON, notification(context, status, true))
-        fun sayOff(context: Context, status: Status) = manager(context).notify(OFF, notification(context, status, false))
+        fun say(context: Context, look: Look) = manager(context).notify(ON, notification(context, look, true))
+        fun sayOff(context: Context, look: Look) = manager(context).notify(OFF, notification(context, look, false))
         fun sayNothing(context: Context) = manager(context).cancel(OFF)
         fun saysOff(context: Context) = manager(context).activeNotifications.any { it.id == OFF }
 
         private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
-        private fun notification(context: Context, status: Status, isOn: Boolean): Notification {
+        private fun notification(context: Context, look: Look, isOn: Boolean): Notification {
             manager(context).createNotificationChannel(NotificationChannel("vpn", context.getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
             val window = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val method = if (isOn) "Disconnect" else "Connect"
             val isAllowed = isOn || isVpnAllowed(context)
             val button = if (isAllowed) PendingIntent.getService(context, 0, Core.asking(context, method), PendingIntent.FLAG_IMMUTABLE) else window
             return Notification.Builder(context, "vpn")
-                .setSmallIcon(R.drawable.vpn).setContentTitle(status.space.ifEmpty { context.getString(R.string.app_name) })
-                .setContentText(if (isAllowed) status.says else "VPN not allowed")
+                .setSmallIcon(R.drawable.vpn).setContentTitle(look.space.ifEmpty { context.getString(R.string.app_name) })
+                .setContentText(if (isAllowed) look.says else "VPN not allowed")
                 .setOngoing(isOn).setShowWhen(false).setContentIntent(window)
                 .addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.vpn), method, button).setAuthenticationRequired(isOn).build())
                 .build()
