@@ -20,8 +20,8 @@ export function Spaces({ spaces, onPick, onLeave }: SpacesProps) {
   );
 }
 
-export function askToLeave({ id, name }: { id: string; name: string }, onLeave: (id: string) => void) {
-  Alert.alert(`Leave ${name}?`, 'This phone forgets its keys. Coming back takes a new join link.', [
+export function askToLeave({ id, name }: { id: string; name: string }, onLeave: (id: string) => void, more = '') {
+  Alert.alert(`Leave ${name}?`, `This phone forgets its keys. Coming back takes a new join link.${more}`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Leave', style: 'destructive', onPress: () => onLeave(id) },
   ]);
