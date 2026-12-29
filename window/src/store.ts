@@ -14,6 +14,8 @@ export class Store {
   private stopJoin?: () => void;
   private clock?: ReturnType<typeof setInterval>;
   private isMoving = false;
+  /** Joins again the space that is being left for it. */
+  private rejoin?: () => void;
   look: Look = this.model.look(Date.now());
 
   readonly subscribe = (listener: () => void) => {
@@ -60,6 +62,7 @@ export class Store {
       ({ status }) => {
         this.change(() => this.model.heard(status ?? {}, Date.now()));
         this.followJoin();
+        this.left();
       },
       () => {
         this.stopStatus = undefined;
@@ -143,20 +146,42 @@ export class Store {
     }
   }
 
-  join(form: api.JoinRequestJson) {
-    return this.moving(async () => {
-      await allowVpn();
-      const { progress } = await call<api.JoinResponseJson>('Join', this.model.joinRequest(form));
-      this.change(() => this.model.joining(progress ?? {}, Date.now()));
-    });
+  /** Asks to leave the link's space first where the phone is in it. */
+  join(form: api.JoinRequestJson, askToLeave: (space: Space, onLeave: (id: string) => void) => void) {
+    const request = this.model.joinRequest(form);
+    return this.moving(
+      async () => {
+        await allowVpn();
+        const { progress } = await call<api.JoinResponseJson>('Join', request);
+        this.change(() => this.model.joining(progress ?? {}, Date.now()));
+      },
+      failure => {
+        const space = this.model.isIn(failure);
+        if (!space) return this.model.failed(failure);
+        askToLeave(space, id => {
+          const again = this.model.rejoinRequest(request);
+          this.leave(id, () => this.join(again, askToLeave));
+        });
+      },
+    );
   }
 
-  leave(spaceId: string) {
-    return this.moving(async () => {
-      this.turned();
+  async leave(spaceId: string, rejoin?: () => void) {
+    await this.moving(async () => {
+      if (!rejoin) this.turned();
       await call('Leave', { spaceId });
       this.change(() => this.model.left(spaceId, Date.now()));
+      this.rejoin = rejoin;
     });
+    this.left();
+  }
+
+  /** Once the phone is out, and the agent back. */
+  private left() {
+    if (this.isMoving || this.model.isMoving()) return;
+    const { rejoin } = this;
+    this.rejoin = undefined;
+    rejoin?.();
   }
 
   switchTo(space: Space) {

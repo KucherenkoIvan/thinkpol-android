@@ -3,8 +3,10 @@ import { StatusBar, useColorScheme } from 'react-native';
 import { Join, Joining } from './Join';
 import { Page, Title } from './parts';
 import { Head, Space } from './Space';
-import { Spaces } from './Spaces';
+import { askToLeave, Spaces } from './Spaces';
 import { Store } from './store';
+
+const JOINS_AGAIN = 'This phone joins again as a new device.';
 
 export function App() {
   const [store] = useState(() => new Store());
@@ -39,7 +41,7 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
         <Join
           hasLink={page.hasLink}
           lines={look.says ? [look.says, ...refusal] : refusal}
-          onJoin={form => store.join(form)}
+          onJoin={form => store.join(form, (space, onLeave) => askToLeave(space, onLeave, JOINS_AGAIN))}
           onCancel={() => store.turned()}
         >
           {instead}

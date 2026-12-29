@@ -206,6 +206,22 @@ export class Model {
     this.failure = undefined;
   }
 
+  /** The space of a join link that was refused because the phone is in it. */
+  isIn({ code, details }: Failure): Space | undefined {
+    return code === 'already_in_space' ? spacesOf(this.status ?? {}).find(({ id }) => details.includes(id)) : undefined;
+  }
+
+  /** The request with what the member chose for the phone, which leaving a space may forget. */
+  rejoinRequest(request: api.JoinRequestJson): api.JoinRequestJson {
+    const { sources, connectOnBoot = false } = this.status ?? {};
+    return sources?.connect_on_boot === 'member' ? { ...request, connectOnBoot } : request;
+  }
+
+  /** On its way to another space or to none. */
+  isMoving(): boolean {
+    return this.move !== undefined;
+  }
+
   /** The form's request with the opened link, which the form doesn't show. */
   joinRequest(form: api.JoinRequestJson): api.JoinRequestJson {
     return { ...form, link: this.link ?? form.link };
@@ -217,7 +233,7 @@ export class Model {
     this.join = progress;
     if (!this.status || !inSpace(this.status)) return;
     const { spaceId } = this.status;
-    this.moves({ title: 'Reaching the server…', says: '', isOver: status => status.spaceId !== spaceId }, now);
+    this.moves({ title: 'Reaching the space…', says: '', isOver: status => status.spaceId !== spaceId }, now);
   }
 
   /** Nothing: it was stopped. */
@@ -312,7 +328,7 @@ export class Model {
     const blocks = (problem: string) => down || (problem === 'split_tunnel_unavailable' && !lan);
     const worst = status.health?.problems?.find(blocks);
     if (this.firstAnswerDue && (isSilent(status) || worst)) return connecting;
-    if (isSilent(status)) return { eye: 'alarm', says: 'No server answers' };
+    if (isSilent(status)) return { eye: 'alarm', says: 'No answer from the space' };
     if (worst) return { eye: 'alarm', says: problemText(worst) };
     if (lan) return { eye: 'open', says: 'LAN' };
     return { eye: 'open', says: status.exit ? `Internet through ${status.exit}` : 'Connected' };
@@ -355,7 +371,7 @@ type JoinLook = { eye: Eye; title: string; says?: string };
 const IN_NO_SPACE: JoinLook = { eye: 'shut', title: 'In no space' };
 const JOIN_LOOKS: Record<api.JoinStateJson, JoinLook> = {
   JOIN_STATE_UNSPECIFIED: IN_NO_SPACE,
-  JOIN_STATE_CONNECTING: { eye: 'wait', title: 'Reaching the server…' },
+  JOIN_STATE_CONNECTING: { eye: 'wait', title: 'Reaching the space…' },
   JOIN_STATE_WAITING: { eye: 'wait', title: 'Waiting for approval' },
   JOIN_STATE_APPROVED: { eye: 'busy', title: 'Approved' },
   JOIN_STATE_JOINED: { eye: 'busy', title: 'Approved' },

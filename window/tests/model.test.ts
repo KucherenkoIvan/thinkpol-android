@@ -41,7 +41,7 @@ test.each([
   ['connected', 'open', 'Internet through relay-home'],
   ['disconnected', 'shut', 'Not connected'],
   ['connecting', 'busy', 'Connecting…'],
-  ['no server answers', 'alarm', 'No server answers'],
+  ['no answer', 'alarm', 'No answer from the space'],
   ['lan', 'open', 'LAN'],
   ['no space', 'shut', ''],
   ['reaching', 'wait', ''],
@@ -192,10 +192,10 @@ test('a pick for the only server is connecting before it is no answer', () => {
   model.done(model.begin(pick({ order: ['udp'] })), silent(), at(1));
   expect(model.look(at(1)).says).toBe('Connecting…');
   model.heard(silent(), at(12));
-  expect(model.look(at(12)).says).toBe('No server answers');
+  expect(model.look(at(12)).says).toBe('No answer from the space');
   // Nothing is on its way up after an Off.
   model.done(model.begin(pick({ off: true })), silent(), at(13));
-  expect(model.look(at(13)).says).toBe('No server answers');
+  expect(model.look(at(13)).says).toBe('No answer from the space');
 });
 
 test('a server that is off has no line', () => {
@@ -300,7 +300,7 @@ test('a link opened in a space opens the form, and the space goes on until Join'
   model.linkOpened('thinkpol://join/x');
   model.joining(progress('JOIN_STATE_CONNECTING'), at(2));
   model.heard(connected(), at(3));
-  expect(model.look(at(3))).toMatchObject({ eye: 'busy', title: 'Reaching the server…', page: { kind: 'nothing' } });
+  expect(model.look(at(3))).toMatchObject({ eye: 'busy', title: 'Reaching the space…', page: { kind: 'nothing' } });
   expect(model.joins()).toBe(false);
   model.heard(SCENES.waiting!.status, at(4));
   expect(model.look(at(4)).page.kind).toBe('joining');
