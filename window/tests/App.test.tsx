@@ -100,7 +100,7 @@ test.each([
   ['at rest', ['Internet through relay-home', 'at rest']],
   ['links', ['at rest', 'connecting…', 'not used yet', 'no answer']],
   ['no space', ['Join a space', 'Join link', 'Reach other machines', 'Internet through the space']],
-  ['reaching', ['Reaching the server…', '– – –', 'Stop joining']],
+  ['reaching', ['Reaching the space…', '– – –', 'Stop joining']],
   ['waiting', ['Waiting for approval', '417 702', 'whoever sent the link', 'Until']],
   ['declined', ['Join a space', 'Declined']],
   ['problems', ['Private DNS set by hand', 'Split tunnel not in place', 'A new one']],
@@ -431,7 +431,7 @@ test('a link opened in a space is joined, and a tap on a space gives the joining
   await press('Join');
   expect(texts()).toContain('Already in this space');
   await press('Join');
-  expect(texts()).toContain('Reaching the server…');
+  expect(texts()).toContain('Reaching the space…');
   await pass(AWAY);
   expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702', 'Spaces', 'home', 'office']));
 
@@ -439,6 +439,37 @@ test('a link opened in a space is joined, and a tap on a space gives the joining
   expect(mockAgent.calls.at(-1)).toEqual(['ActivateSpace', { spaceId: 'aaaaaaaa11' }]);
   await pass(AWAY);
   expect(texts()).toContain('Leave home…');
+});
+
+test.each([
+  ['the active space', 'home', 'aaaaaaaa11'],
+  ['another space', 'office', 'bbbbbbbb22'],
+])('a link to %s the phone is in joins it anew', async (_, name, id) => {
+  await show('connected');
+  const ask = jest.spyOn(Alert, 'alert').mockReturnValue();
+  const answer = (text: string) => settle(() => ask.mock.lastCall![2]!.find(b => b.text === text)!.onPress?.());
+  await settle(() => openLink({ url: 'thinkpol://join/again' }));
+  await type('Name', 'pixel-9');
+  mockAgent.refusal = { code: 'already_in_space', userInfo: { name, space: id } };
+  await press('Join');
+  expect(ask.mock.lastCall![0]).toBe(`Leave ${name}?`);
+  await answer('Cancel');
+  expect(texts()).toContain('Join a space');
+  expect(field('Name').props.value).toBe('pixel-9');
+  expect(mockAgent.calls).toHaveLength(1);
+
+  await answer('Leave');
+  if (name === 'home') {
+    await pass(AWAY);
+    expect(mockAgent.calls).toHaveLength(2);
+    mockAgent.running = true;
+    await settle(() => mockAgent.play('no space'));
+  }
+  await pass(AWAY);
+  const join = ['Join', { link: 'thinkpol://join/again', name: 'pixel-9', lan: true, tunnel: true }];
+  expect(mockAgent.calls).toEqual([join, ['Leave', { spaceId: id }], join]);
+  expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702']));
+  expect(texts()).not.toContain(name);
 });
 
 test('a space that can’t be read is only left, and no other', async () => {

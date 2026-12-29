@@ -300,7 +300,7 @@ test('a link opened in a space opens the form, and the space goes on until Join'
   model.linkOpened('thinkpol://join/x');
   model.joining(progress('JOIN_STATE_CONNECTING'), at(2));
   model.heard(connected(), at(3));
-  expect(model.look(at(3))).toMatchObject({ eye: 'busy', title: 'Reaching the server…', page: { kind: 'nothing' } });
+  expect(model.look(at(3))).toMatchObject({ eye: 'busy', title: 'Reaching the space…', page: { kind: 'nothing' } });
   expect(model.joins()).toBe(false);
   model.heard(SCENES.waiting!.status, at(4));
   expect(model.look(at(4)).page.kind).toBe('joining');

@@ -3,7 +3,7 @@ import { StatusBar, useColorScheme } from 'react-native';
 import { Join, Joining } from './Join';
 import { Page, Title } from './parts';
 import { Head, Space } from './Space';
-import { Spaces } from './Spaces';
+import { askToLeave, Spaces } from './Spaces';
 import { Store } from './store';
 
 export function App() {
@@ -39,7 +39,7 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
         <Join
           hasLink={page.hasLink}
           lines={look.says ? [look.says, ...refusal] : refusal}
-          onJoin={form => store.join(form)}
+          onJoin={form => store.join(form, askToLeave)}
           onCancel={() => store.turned()}
         >
           {instead}
