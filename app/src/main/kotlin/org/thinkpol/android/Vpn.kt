@@ -83,6 +83,17 @@ class Vpn : VpnService() {
 
         /** Done when it returns: the core may ask for the next VPN right after. */
         override fun takeDown() = stop()
+
+        /**
+         * Android has no call for this. But an app that hears of a VPN with no network under it
+         * drops what it knows of the network: Chrome its names and its connections by TCP.
+         * Null is as it was: the phone's own network, whichever that is.
+         */
+        override fun sitesChanged(): Unit = synchronized(this@Vpn) {
+            if (tun == null) return
+            setUnderlyingNetworks(emptyArray())
+            setUnderlyingNetworks(null)
+        }
     }
 
     private val connection = object : ServiceConnection {
@@ -94,7 +105,10 @@ class Vpn : VpnService() {
                 synchronized(this@Vpn) {
                     // The VPN there was before this process: another one in its place would
                     // let some traffic out.
-                    if (tun == null) c.tun()?.let { tun = it; vpn = c.vpn(); made = covered(vpn) }
+                    if (tun == null) c.tun()?.let {
+                        tun = it; vpn = c.vpn(); made = covered(vpn)
+                        setUnderlyingNetworks(null) // in case it died in sitesChanged
+                    }
                 }
                 // First: a call that the core still answers may be waiting for a holder.
                 c.attach(holder)

@@ -173,6 +173,10 @@ class Core : Service(), org.thinkpol.agent.mobile.Holder {
         }
     }
 
+    override fun sitesChanged() {
+        try { synchronized(lock) { holder }?.sitesChanged() } catch (_: RemoteException) { /* its VPN goes on as it was */ }
+    }
+
     /** Android tells a VPN's app whose a socket is only where the VPN is for that app. */
     override fun covers(protocol: Long, from: ByteArray, fromPort: Long, to: ByteArray, toPort: Long): Boolean {
         fun end(address: ByteArray, port: Long) = InetSocketAddress(InetAddress.getByAddress(address), port.toInt())
