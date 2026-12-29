@@ -18,7 +18,7 @@ The processes are apart against crashes, not against each other: all three run a
 
 With the screen off and nothing to send, the agent closes its links, and the next packet opens them again. When the phone changes networks they are dialed anew at once.
 
-When a site gets another rule, the holder has Chrome drop the site's name and its connections, or an open page would go on the old way. Android has no call for that, so it is told that the VPN has no network under it, and at the next change that it has one again. In the first state the VPN counts as metered and not as Wi-Fi, and what waits for Wi-Fi waits. It ends when the screen goes off, at the latest.
+When a site gets another rule, the holder has Chrome drop the site's name and its connections, or an open page would go on the old way. Android has no call for that, so it is told that the VPN has no network under it, and with a change on a later visit to the window that it has one again. In the first state the VPN counts as metered and not as Wi-Fi: what waits for Wi-Fi waits, and with Data Saver on, or background data off for an app, apps in the background have no network. It ends when the screen goes off, at the latest.
 
 After the phone has started, the agent connects if *Connect at start* is on.
 
