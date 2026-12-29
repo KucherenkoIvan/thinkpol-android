@@ -40,6 +40,9 @@ class Vpn : VpnService() {
         @Volatile var shown: Look? = null
             private set
 
+        /** The window has come into sight, or is out of it. */
+        const val WINDOW = "org.thinkpol.android.WINDOW"
+
         /** Google's push keeps one connection open for the whole phone, and drops it with every VPN. */
         private const val GOOGLE_PUSH = "com.google.android.gms"
         /**
@@ -70,6 +73,10 @@ class Vpn : VpnService() {
     private var follows: IReply? = null
     /** Tells a core of the phone's network, once Android has said it. */
     private var network: ((ICore) -> Unit)? = null
+    /** Whether Android was told that the VPN has no network under it: metered then, and no Wi-Fi. */
+    private var withoutNetwork = false
+    /** The same, when the window last came or went: another app was in sight then. */
+    private var withoutNetworkBefore = false
     private var bound = false
     private var boundAt = 0L
     private var wait = 0L
@@ -83,6 +90,18 @@ class Vpn : VpnService() {
 
         /** Done when it returns: the core may ask for the next VPN right after. */
         override fun takeDown() = stop()
+
+        /**
+         * Android has no call for this. But where a VPN has a network under it no more, or has
+         * one again, Chrome drops its names and its connections by TCP. It looks only while it
+         * is visible, so it has to find another state than it left, however many changes there
+         * were in the window meanwhile. Not with the screen off: nobody would end it till morning.
+         */
+        override fun sitesChanged(): Unit = synchronized(this@Vpn) {
+            if (tun == null || !isUsed()) return
+            tell(withoutNetworkBefore)
+            tell(!withoutNetworkBefore)
+        }
     }
 
     private val connection = object : ServiceConnection {
@@ -95,6 +114,7 @@ class Vpn : VpnService() {
                     // The VPN there was before this process: another one in its place would
                     // let some traffic out.
                     if (tun == null) c.tun()?.let { tun = it; vpn = c.vpn(); made = covered(vpn) }
+                    asUsual()
                 }
                 // First: a call that the core still answers may be waiting for a holder.
                 c.attach(holder)
@@ -156,6 +176,17 @@ class Vpn : VpnService() {
         vpn = json
         made = covered
         newSince = SystemClock.elapsedRealtime()
+        asUsual() // Android may have changed the last one, and what it was told of that stays
+    }
+
+    private fun tell(withoutNetwork: Boolean) {
+        setUnderlyingNetworks(if (withoutNetwork) emptyArray() else null) // null: the phone's own, whichever that is
+        this.withoutNetwork = withoutNetwork
+    }
+
+    private fun asUsual() {
+        tell(false)
+        withoutNetworkBefore = false
     }
 
     /** The apps on this phone that the VPN is for, null for every app. This one and Google's push stay outside. */
@@ -199,7 +230,9 @@ class Vpn : VpnService() {
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == WINDOW) return synchronized(this@Vpn) { withoutNetworkBefore = withoutNetwork }
             val isOff = intent.action == Intent.ACTION_SCREEN_OFF
+            if (isOff) synchronized(this@Vpn) { asUsual() }
             rest(isOff)
             follow(!isOff)
         }
@@ -260,7 +293,7 @@ class Vpn : VpnService() {
         getSystemService(ConnectivityManager::class.java).registerBestMatchingNetworkCallback(
             NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), networks, main)
-        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) })
+        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(WINDOW) }, RECEIVER_NOT_EXPORTED)
         bind()
     }
 

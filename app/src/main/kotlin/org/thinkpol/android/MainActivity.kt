@@ -47,6 +47,16 @@ class MainActivity : ReactActivity() {
     /** Android would keep the first activity, and React Native in memory with it. */
     override fun invokeDefaultOnBackPressed() = finishAndRemoveTask()
 
+    override fun onStart() {
+        super.onStart()
+        sendBroadcast(Intent(Vpn.WINDOW).setPackage(packageName))
+    }
+
+    override fun onStop() {
+        super.onStop()
+        sendBroadcast(Intent(Vpn.WINDOW).setPackage(packageName))
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         // Opened again at once, a new one may be there already.
