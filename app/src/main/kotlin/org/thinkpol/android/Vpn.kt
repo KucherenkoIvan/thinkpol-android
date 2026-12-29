@@ -40,6 +40,9 @@ class Vpn : VpnService() {
         @Volatile var shown: Look? = null
             private set
 
+        /** The window is out of sight. */
+        const val LEFT = "org.thinkpol.android.LEFT"
+
         /** Google's push keeps one connection open for the whole phone, and drops it with every VPN. */
         private const val GOOGLE_PUSH = "com.google.android.gms"
         /**
@@ -70,6 +73,10 @@ class Vpn : VpnService() {
     private var follows: IReply? = null
     /** Tells a core of the phone's network, once Android has said it. */
     private var network: ((ICore) -> Unit)? = null
+    /** Whether Android was told that the VPN has no network under it: metered then, and no Wi-Fi. */
+    private var bare = false
+    /** The same, when the window was last left. */
+    private var bareBefore = false
     private var bound = false
     private var boundAt = 0L
     private var wait = 0L
@@ -85,14 +92,15 @@ class Vpn : VpnService() {
         override fun takeDown() = stop()
 
         /**
-         * Android has no call for this. But an app that hears of a VPN with no network under it
-         * drops what it knows of the network: Chrome its names and its connections by TCP.
-         * Null is as it was: the phone's own network, whichever that is.
+         * Android has no call for this. But where a VPN has a network under it no more, or has
+         * one again, Chrome drops its names and its connections by TCP. It looks only while it
+         * is visible, so it has to find another state than it left, however many changes there
+         * were in the window meanwhile. Not with the screen off: nobody would end it till morning.
          */
         override fun sitesChanged(): Unit = synchronized(this@Vpn) {
-            if (tun == null) return
-            setUnderlyingNetworks(emptyArray())
-            setUnderlyingNetworks(null)
+            if (tun == null || !isUsed()) return
+            tell(bareBefore)
+            tell(!bareBefore)
         }
     }
 
@@ -105,10 +113,8 @@ class Vpn : VpnService() {
                 synchronized(this@Vpn) {
                     // The VPN there was before this process: another one in its place would
                     // let some traffic out.
-                    if (tun == null) c.tun()?.let {
-                        tun = it; vpn = c.vpn(); made = covered(vpn)
-                        setUnderlyingNetworks(null) // in case it died in sitesChanged
-                    }
+                    if (tun == null) c.tun()?.let { tun = it; vpn = c.vpn(); made = covered(vpn) }
+                    asUsual()
                 }
                 // First: a call that the core still answers may be waiting for a holder.
                 c.attach(holder)
@@ -170,6 +176,17 @@ class Vpn : VpnService() {
         vpn = json
         made = covered
         newSince = SystemClock.elapsedRealtime()
+        asUsual() // Android may have changed the last one, and what it was told of that stays
+    }
+
+    private fun tell(bare: Boolean) {
+        setUnderlyingNetworks(if (bare) emptyArray() else null) // null: the phone's own, whichever that is
+        this.bare = bare
+    }
+
+    private fun asUsual() {
+        tell(false)
+        bareBefore = false
     }
 
     /** The apps on this phone that the VPN is for, null for every app. This one and Google's push stay outside. */
@@ -213,7 +230,9 @@ class Vpn : VpnService() {
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == LEFT) return synchronized(this@Vpn) { bareBefore = bare }
             val isOff = intent.action == Intent.ACTION_SCREEN_OFF
+            if (isOff) synchronized(this@Vpn) { asUsual() }
             rest(isOff)
             follow(!isOff)
         }
@@ -274,7 +293,7 @@ class Vpn : VpnService() {
         getSystemService(ConnectivityManager::class.java).registerBestMatchingNetworkCallback(
             NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), networks, main)
-        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) })
+        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(LEFT) }, RECEIVER_NOT_EXPORTED)
         bind()
     }
 
