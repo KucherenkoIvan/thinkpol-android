@@ -18,6 +18,8 @@ The processes are apart against crashes, not against each other: all three run a
 
 With the screen off and nothing to send, the agent closes its links, and the next packet opens them again. When the phone changes networks they are dialed anew at once.
 
+When a site gets another rule, the holder has Chrome drop the site's name and its connections, or an open page would go on the old way. Android has no call for that, so it is told that the VPN has no network under it, and at the next change that it has one again. In the first state the VPN counts as metered and not as Wi-Fi, and what waits for Wi-Fi waits. It ends when the screen goes off, at the latest.
+
 After the phone has started, the agent connects if *Connect at start* is on.
 
 The notification and the quick settings tile connect and disconnect with the window closed: a tap starts the core and calls the agent as the window does. After a disconnect the notification stays until it is swiped away, and no process stays for it or for the tile.
