@@ -22,8 +22,8 @@ android {
         applicationId = "org.thinkpol.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = (findProperty("thinkpolCode") ?: "1").toInteger()
+        versionName = findProperty("thinkpolVersion") ?: "dev"
     }
     buildFeatures {
         aidl = true
@@ -38,6 +38,8 @@ android {
             keyPassword = System.getenv("THINKPOL_KEYSTORE_PASSWORD")
         }
     }
+    // licences.txt, by `make apk`.
+    sourceSets.main.assets.srcDir("build/licences")
     // The only one that is built.
     testBuildType = "release"
     buildTypes { release { signingConfig = signingConfigs.release } }
@@ -49,4 +51,20 @@ dependencies {
     implementation("com.facebook.react:hermes-android")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // Android's own is only a stub off the phone
+}
+
+// Each library in the app with the licence and the authors that its description at the repository names.
+tasks.register("libraries") {
+    def ids = configurations.releaseRuntimeClasspath.incoming.resolutionResult.allComponents
+        .collect { it.id }.findAll { it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+    def list = layout.buildDirectory.file("libraries.txt")
+    doLast {
+        def poms = dependencies.createArtifactResolutionQuery().forComponents(ids)
+            .withArtifacts(org.gradle.maven.MavenModule, org.gradle.maven.MavenPomArtifact).execute().resolvedComponents
+        list.get().asFile.text = poms.collect { module ->
+            def pom = new groovy.xml.XmlSlurper().parse(module.getArtifacts(org.gradle.maven.MavenPomArtifact).first().file)
+            [module.id.displayName, pom.licenses.license.name.join(", "), pom.developers.developer.name.join(", ") ?: "the authors"]
+                *.replaceAll(/\s+/, " ").join("\t") + "\n"
+        }.sort().join()
+    }
 }

@@ -2,23 +2,46 @@
 // @generated from file localapi.proto (package thinkpol.localapi.v1, syntax proto3)
 /* eslint-disable */
 
-// The local service API: how the CLI and the tray app control the node
-// agent on the same machine, over a Unix socket in a directory of its own
-// (docs/design/desktop-client.md "Desktop client"). Nothing in it is a public address, a private key
-// or a secret (PRD S1, S4): nodes and spaces are opaque ids (hex),
-// addresses are the overlay's, and what failed is named from fixed
-// vocabularies. The exceptions: Diagnose's host parts, root's only, and
-// what a caller hands in or passes on to the admin app, sealed or not:
-// Join's link, HandInMap's and HandInFirstMap's map, a WaitingJoinRequest, the member's own
-// AddressRules.
+// The local API of thinkpol, a VPN: how the command and the desktop app on a computer see and
+// control the thinkpol service that runs there. It is gRPC over a Unix socket, or on Windows a
+// named pipe, and reaches no other computer. In Go the package apisocket of the same module knows
+// where it is and connects.
 //
-// Who may call what is the service's: the socket's directory admits root
-// and the `thinkpol` group; every call checks the caller's credentials
-// again, and TailLogs is root's only.
+// # Words
 //
-// A call that is refused fails with the refusal's code as the status's message;
-// the status's details have a google.rpc.ErrorInfo with the code as its reason
-// and what the refusal says besides as its metadata.
+// A space is one private network with its own admin, and a node a machine in it. A machine can be
+// in several spaces and runs one of them, the active one. The map is the space's configuration,
+// which its admin signs, and publishes with the admin app. A member is the person who uses the
+// machine. A device is a node that a member uses. A server is one that only works for others, and
+// it runs closed off: apart from the rest of its machine, in a container or with a worker process
+// for each space. Calls that are for a device fail on such a node with the code "closed_off".
+//
+// Nodes are linked. An entry node is one that this node has a link to itself, and an exit is a way
+// out to the internet, by its name. The overlay is the space's own network inside the VPN: its
+// addresses, and the interface (TUN) that carries them. The data plane is the part of the service
+// that carries packets, and an Apply is its taking over of a new map. The preferences are a file
+// of the service's with what the member chose, config.json is the file with what the machine's
+// owner set, and diag is the command that prints what Diagnose returns.
+//
+// # Who may call
+//
+// The service decides, for every call, by the user that the system says is calling. Root (on
+// Windows an administrator) may call everything. By default the members of the group thinkpol may
+// too, but get TailLogs and Diagnose without the parts that are root's. Others can't connect.
+//
+// # What it tells
+//
+// Nodes and spaces are ids in hex, addresses are the overlay's, and what failed is a code from a
+// fixed list. No public address, private key or secret is in an answer, with these exceptions: the
+// host parts of Diagnose, which are root's, and what a caller has handed in or passes on to the
+// admin app.
+//
+// # Refusals
+//
+// A call that is refused fails with a gRPC status whose message is the refusal's code, such as
+// "unknown_space". The status's details have a google.rpc.ErrorInfo with the code as its reason,
+// and what else the refusal says as its metadata. The comments of the calls name the codes. New
+// codes may come: show one that you don't know as it is.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
@@ -276,7 +299,7 @@ export declare type WatchServersResponse = Message<"thinkpol.localapi.v1.WatchSe
 
   /**
    * What it recorded of itself since its earlier answer, oldest first, at most some 15
-   * minutes back. Only the admin app's key opens them (telemetry.Open).
+   * minutes back. Only the admin app's key opens them (Go package telemetry of this module).
    *
    * @generated from field: repeated bytes records = 4;
    */
@@ -319,7 +342,7 @@ export declare type WatchServersResponseJson = {
 
   /**
    * What it recorded of itself since its earlier answer, oldest first, at most some 15
-   * minutes back. Only the admin app's key opens them (telemetry.Open).
+   * minutes back. Only the admin app's key opens them (Go package telemetry of this module).
    *
    * @generated from field: repeated bytes records = 4;
    */
@@ -351,7 +374,7 @@ export declare type WaitingJoinRequest = Message<"thinkpol.localapi.v1.WaitingJo
   place: string;
 
   /**
-   * Only the admin app's key opens it (join.OpenRequest).
+   * Only the admin app's key opens it (Go package join of this module).
    *
    * @generated from field: bytes sealed = 2;
    */
@@ -370,7 +393,7 @@ export declare type WaitingJoinRequestJson = {
   place?: string;
 
   /**
-   * Only the admin app's key opens it (join.OpenRequest).
+   * Only the admin app's key opens it (Go package join of this module).
    *
    * @generated from field: bytes sealed = 2;
    */
@@ -629,6 +652,13 @@ export declare type JoinProgress = Message<"thinkpol.localapi.v1.JoinProgress"> 
    * @generated from field: thinkpol.localapi.v1.JoinFailure failure = 4;
    */
   failure: JoinFailure;
+
+  /**
+   * When that try failed.
+   *
+   * @generated from field: google.protobuf.Timestamp failed_at = 5;
+   */
+  failedAt?: Timestamp | undefined;
 };
 
 /**
@@ -661,6 +691,13 @@ export declare type JoinProgressJson = {
    * @generated from field: thinkpol.localapi.v1.JoinFailure failure = 4;
    */
   failure?: JoinFailureJson;
+
+  /**
+   * When that try failed.
+   *
+   * @generated from field: google.protobuf.Timestamp failed_at = 5;
+   */
+  failedAt?: TimestampJson;
 };
 
 /**
@@ -1579,7 +1616,7 @@ export declare type TailLogsResponse = Message<"thinkpol.localapi.v1.TailLogsRes
   lines: string[];
 
   /**
-   * Lines dropped from the ring before they could be sent.
+   * Lines that were overwritten before they could be sent: the log keeps only the newest.
    *
    * @generated from field: uint64 missed = 2;
    */
@@ -1598,7 +1635,7 @@ export declare type TailLogsResponseJson = {
   lines?: string[];
 
   /**
-   * Lines dropped from the ring before they could be sent.
+   * Lines that were overwritten before they could be sent: the log keeps only the newest.
    *
    * @generated from field: uint64 missed = 2;
    */
@@ -1656,8 +1693,9 @@ export declare type DiagnoseResponseJson = {
 export declare const DiagnoseResponseSchema: GenMessage<DiagnoseResponse, {jsonType: DiagnoseResponseJson}>;
 
 /**
- * Diagnostics is `thinkpol diag`'s snapshot: the evidence a device run
- * records. `thinkpol diag` writes it as JSON with these field names
+ * Diagnostics is a snapshot of what the node changed on its host, for people to look at: show it,
+ * and don't build on the names in it. The agent is the thinkpol service, and an owner is one of its
+ * parts that changes something on the host and records that, to take it back. `thinkpol diag` writes it as JSON with these field names
  * (snake_case) and every field present, unset ones as their zero value
  * or null, but a guard's or a kill switch's `present`, left out when it
  * couldn't be told. A part the agent couldn't read has `unreadable` set
@@ -1673,7 +1711,7 @@ export declare type Diagnostics = Message<"thinkpol.localapi.v1.Diagnostics"> & 
    * meaning changes; not when a field is added. `unreadable` texts are
    * free-form, and the values of enumerated strings (a route's type, an
    * Apply's step) may grow without a bump. This is the service's; the
-   * CLI's JSON carries the CLI's own (the localapi package doc's "JSON").
+   * command's JSON carries the command's own.
    *
    * @generated from field: uint32 schema_version = 1;
    */
@@ -1816,8 +1854,9 @@ export declare type Diagnostics = Message<"thinkpol.localapi.v1.Diagnostics"> & 
 };
 
 /**
- * Diagnostics is `thinkpol diag`'s snapshot: the evidence a device run
- * records. `thinkpol diag` writes it as JSON with these field names
+ * Diagnostics is a snapshot of what the node changed on its host, for people to look at: show it,
+ * and don't build on the names in it. The agent is the thinkpol service, and an owner is one of its
+ * parts that changes something on the host and records that, to take it back. `thinkpol diag` writes it as JSON with these field names
  * (snake_case) and every field present, unset ones as their zero value
  * or null, but a guard's or a kill switch's `present`, left out when it
  * couldn't be told. A part the agent couldn't read has `unreadable` set
@@ -1833,7 +1872,7 @@ export declare type DiagnosticsJson = {
    * meaning changes; not when a field is added. `unreadable` texts are
    * free-form, and the values of enumerated strings (a route's type, an
    * Apply's step) may grow without a bump. This is the service's; the
-   * CLI's JSON carries the CLI's own (the localapi package doc's "JSON").
+   * command's JSON carries the command's own.
    *
    * @generated from field: uint32 schema_version = 1;
    */
@@ -2324,8 +2363,8 @@ export declare type DiagRoutes = Message<"thinkpol.localapi.v1.DiagRoutes"> & {
   routes: DiagRoute[];
 
   /**
-   * macOS: routes carrying RTF_PROTO2, the flag the agent's owners mark
-   * theirs with, that no owner's record names: another program's, or
+   * macOS: routes with the kernel's flag RTF_PROTO2, by which the owners mark
+   * theirs, that no owner's record names: another program's, or
    * what an agent left without recording it (owner "").
    *
    * @generated from field: repeated thinkpol.localapi.v1.DiagRoute unrecorded_proto2 = 3;
@@ -2348,8 +2387,8 @@ export declare type DiagRoutesJson = {
   routes?: DiagRouteJson[];
 
   /**
-   * macOS: routes carrying RTF_PROTO2, the flag the agent's owners mark
-   * theirs with, that no owner's record names: another program's, or
+   * macOS: routes with the kernel's flag RTF_PROTO2, by which the owners mark
+   * theirs, that no owner's record names: another program's, or
    * what an agent left without recording it (owner "").
    *
    * @generated from field: repeated thinkpol.localapi.v1.DiagRoute unrecorded_proto2 = 3;
@@ -4040,7 +4079,8 @@ export declare const SpaceSchema: GenMessage<Space, {jsonType: SpaceJson}>;
  */
 export declare type Status = Message<"thinkpol.localapi.v1.Status"> & {
   /**
-   * How config.json has the node run closed off: "container", "supervisor", or
+   * How the node runs closed off: "container", "supervisor", which is a
+   * process with rights that starts a worker without them for each space, or
    * empty for a node that doesn't.
    *
    * @generated from field: string isolation = 30;
@@ -4148,7 +4188,7 @@ export declare type Status = Message<"thinkpol.localapi.v1.Status"> & {
 
   /**
    * A device's connect-on-boot: whether the service connects it at a
-   * boot's first start.
+   * boot's first start and the one after a Quit.
    *
    * @generated from field: bool connect_on_boot = 16;
    */
@@ -4286,7 +4326,8 @@ export declare type Status = Message<"thinkpol.localapi.v1.Status"> & {
  */
 export declare type StatusJson = {
   /**
-   * How config.json has the node run closed off: "container", "supervisor", or
+   * How the node runs closed off: "container", "supervisor", which is a
+   * process with rights that starts a worker without them for each space, or
    * empty for a node that doesn't.
    *
    * @generated from field: string isolation = 30;
@@ -4394,7 +4435,7 @@ export declare type StatusJson = {
 
   /**
    * A device's connect-on-boot: whether the service connects it at a
-   * boot's first start.
+   * boot's first start and the one after a Quit.
    *
    * @generated from field: bool connect_on_boot = 16;
    */
@@ -4732,7 +4773,7 @@ export declare type EntryNodeTransportJson = {
 export declare const EntryNodeTransportSchema: GenMessage<EntryNodeTransport, {jsonType: EntryNodeTransportJson}>;
 
 /**
- * AddressRule is a device's own, for a prefix or, on a phone, a site.
+ * AddressRule is a device's own, for a prefix or a site.
  *
  * @generated from message thinkpol.localapi.v1.AddressRule
  */
@@ -4758,7 +4799,7 @@ export declare type AddressRule = Message<"thinkpol.localapi.v1.AddressRule"> & 
 };
 
 /**
- * AddressRule is a device's own, for a prefix or, on a phone, a site.
+ * AddressRule is a device's own, for a prefix or a site.
  *
  * @generated from message thinkpol.localapi.v1.AddressRule
  */
@@ -5167,9 +5208,9 @@ export declare type Health = Message<"thinkpol.localapi.v1.Health"> & {
    * What the node rejects of the map, because its config.json doesn't list it:
    * a switch ("relay"), a "udp listener", a "link to <node> over
    * udp", a default ("transports.udp"); or because the node can't use it: a default
-   * ("transports.udp.idle_check"), a listener on a system without the gate. reason is the
+   * ("transports.udp.idle_check"), a listener or egress on a member's machine that isn't Linux. reason is the
    * problem it is under, "switch_not_allowed", "transport_not_allowed",
-   * "default_not_usable" or "listener_linux_only".
+   * "default_not_usable" or "linux_only".
    *
    * @generated from field: repeated thinkpol.localapi.v1.Skip rejected = 4;
    */
@@ -5215,9 +5256,9 @@ export declare type HealthJson = {
    * What the node rejects of the map, because its config.json doesn't list it:
    * a switch ("relay"), a "udp listener", a "link to <node> over
    * udp", a default ("transports.udp"); or because the node can't use it: a default
-   * ("transports.udp.idle_check"), a listener on a system without the gate. reason is the
+   * ("transports.udp.idle_check"), a listener or egress on a member's machine that isn't Linux. reason is the
    * problem it is under, "switch_not_allowed", "transport_not_allowed",
-   * "default_not_usable" or "listener_linux_only".
+   * "default_not_usable" or "linux_only".
    *
    * @generated from field: repeated thinkpol.localapi.v1.Skip rejected = 4;
    */
@@ -5283,8 +5324,8 @@ export declare type DataPlane = Message<"thinkpol.localapi.v1.DataPlane"> & {
   neighbors: Neighbor[];
 
   /**
-   * One per WireGuard device: "overlay", and a chain's name per chain
-   * (TP-030).
+   * One per WireGuard device: "overlay", and one for each chain, a way out to the internet, by
+   * its name.
    *
    * @generated from field: repeated thinkpol.localapi.v1.Egress egresses = 7;
    */
@@ -5313,7 +5354,8 @@ export declare type DataPlane = Message<"thinkpol.localapi.v1.DataPlane"> & {
    * ".guard") and the routing events its watcher counted by kind
    * ("route_table.events.links", ".addresses", ".routes", ".own_routes",
    * ".rules", ".lost"), and how often the overlay interface was re-applied
-   * after its link came up ("interface.reapplies").
+   * after its link came up ("interface.reapplies"). They are for people to
+   * look at: names come and go with versions.
    *
    * @generated from field: map<string, uint64> counters = 10;
    */
@@ -5371,8 +5413,8 @@ export declare type DataPlaneJson = {
   neighbors?: NeighborJson[];
 
   /**
-   * One per WireGuard device: "overlay", and a chain's name per chain
-   * (TP-030).
+   * One per WireGuard device: "overlay", and one for each chain, a way out to the internet, by
+   * its name.
    *
    * @generated from field: repeated thinkpol.localapi.v1.Egress egresses = 7;
    */
@@ -5401,7 +5443,8 @@ export declare type DataPlaneJson = {
    * ".guard") and the routing events its watcher counted by kind
    * ("route_table.events.links", ".addresses", ".routes", ".own_routes",
    * ".rules", ".lost"), and how often the overlay interface was re-applied
-   * after its link came up ("interface.reapplies").
+   * after its link came up ("interface.reapplies"). They are for people to
+   * look at: names come and go with versions.
    *
    * @generated from field: map<string, uint64> counters = 10;
    */
@@ -5587,8 +5630,8 @@ export declare type Neighbor = Message<"thinkpol.localapi.v1.Neighbor"> & {
   upSince?: Timestamp | undefined;
 
   /**
-   * Fresh connections dialed to a dialed node because the link was degraded
-   * (path's doc, "Switching").
+   * Fresh connections dialed to the node because the link had got worse than a
+   * new one might be.
    *
    * @generated from field: uint64 redials = 8;
    */
@@ -5658,8 +5701,8 @@ export declare type NeighborJson = {
   upSince?: TimestampJson;
 
   /**
-   * Fresh connections dialed to a dialed node because the link was degraded
-   * (path's doc, "Switching").
+   * Fresh connections dialed to the node because the link had got worse than a
+   * new one might be.
    *
    * @generated from field: uint64 redials = 8;
    */
@@ -5754,8 +5797,8 @@ export declare type Link = Message<"thinkpol.localapi.v1.Link"> & {
   /**
    * Frames this link dropped: its packet or control lane was full
    * (queue_full), its lane for WireGuard handshake messages and keepalives
-   * was (wg_control_queue_full), or CoDel dropped a packet that waited too
-   * long (queue_expired). The node's totals are the counters
+   * was (wg_control_queue_full), or a packet waited too long
+   * (queue_expired). The node's totals are the counters
    * path.queue_full, path.wg_control_queue_full and path.queue_expired.
    *
    * @generated from field: uint64 queue_full = 12;
@@ -5782,8 +5825,7 @@ export declare type Link = Message<"thinkpol.localapi.v1.Link"> & {
   minRtt?: Duration | undefined;
 
   /**
-   * Its transport's verdict on it as the node last asked
-   * (docs/design/link-health.md): only a dialed link that carries the
+   * Its transport's verdict on it as the node last asked. Only a dialed link that carries the
    * traffic is asked.
    *
    * @generated from field: thinkpol.localapi.v1.LinkHealth health = 18;
@@ -5799,7 +5841,7 @@ export declare type Link = Message<"thinkpol.localapi.v1.Link"> & {
 
   /**
    * What its transport shows of it, read for this status; each
-   * transport's keys are its own (reality's: its package doc). reality's:
+   * transport's keys are its own. reality's:
    * resent_share, the share of the bytes its outer connection sent that
    * were resent over the latest window judged (a fraction, left out
    * before one and where the OS gives no counters); unsent_bound, the
@@ -5881,8 +5923,8 @@ export declare type LinkJson = {
   /**
    * Frames this link dropped: its packet or control lane was full
    * (queue_full), its lane for WireGuard handshake messages and keepalives
-   * was (wg_control_queue_full), or CoDel dropped a packet that waited too
-   * long (queue_expired). The node's totals are the counters
+   * was (wg_control_queue_full), or a packet waited too long
+   * (queue_expired). The node's totals are the counters
    * path.queue_full, path.wg_control_queue_full and path.queue_expired.
    *
    * @generated from field: uint64 queue_full = 12;
@@ -5909,8 +5951,7 @@ export declare type LinkJson = {
   minRtt?: DurationJson;
 
   /**
-   * Its transport's verdict on it as the node last asked
-   * (docs/design/link-health.md): only a dialed link that carries the
+   * Its transport's verdict on it as the node last asked. Only a dialed link that carries the
    * traffic is asked.
    *
    * @generated from field: thinkpol.localapi.v1.LinkHealth health = 18;
@@ -5926,7 +5967,7 @@ export declare type LinkJson = {
 
   /**
    * What its transport shows of it, read for this status; each
-   * transport's keys are its own (reality's: its package doc). reality's:
+   * transport's keys are its own. reality's:
    * resent_share, the share of the bytes its outer connection sent that
    * were resent over the latest window judged (a fraction, left out
    * before one and where the OS gives no counters); unsent_bound, the
@@ -6699,6 +6740,8 @@ export declare type LinkHealthJson = "LINK_HEALTH_UNSPECIFIED" | "LINK_HEALTH_HE
 export declare const LinkHealthSchema: GenEnum<LinkHealth, LinkHealthJson>;
 
 /**
+ * LocalService is the API. The answers of most calls have the status after them.
+ *
  * @generated from service thinkpol.localapi.v1.LocalService
  */
 export declare const LocalService: GenService<{
@@ -6805,8 +6848,8 @@ export declare const LocalService: GenService<{
   /**
    * SetConnectOnBoot sets whether the service connects the device at a
    * boot's first start, stored in the device's preferences, which only
-   * the service writes; it takes effect at the next boot (GetStatus shows
-   * it). FAILED_PRECONDITION "closed_off" on a node that runs closed off.
+   * the service writes; it takes effect at the next boot, or the next start
+   * after a Quit (GetStatus shows it). FAILED_PRECONDITION "closed_off" on a node that runs closed off.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.SetConnectOnBoot
    */
@@ -6897,7 +6940,8 @@ export declare const LocalService: GenService<{
    * effect as SetSplitTunnel. Rules for sites are put ahead of the others, a
    * site's ahead of those it is below. INVALID_ARGUMENT "bad_address_rule"
    * (neither a prefix nor a site, an unspecified action, or more than 1024);
-   * FAILED_PRECONDITION "names_unsupported" for a site on a computer,
+   * FAILED_PRECONDITION "names_unsupported" for a site where rules by name decide no
+   * connection,
    * "closed_off" on a node that runs closed off.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.SetAddressRules
@@ -6923,8 +6967,8 @@ export declare const LocalService: GenService<{
    * Quit turns the kill switch off, takes the data plane down and ends the
    * service, which then stays down until someone starts it or the machine
    * restarts. It returns once traffic goes direct, just before the end; when
-   * it fails the service runs on. Started again in the same boot, the service
-   * doesn't connect. FAILED_PRECONDITION "closed_off" on a node that runs closed off,
+   * it fails the service runs on. Started again, the service connects if
+   * connect-on-boot is on, as at a boot's first start. FAILED_PRECONDITION "closed_off" on a node that runs closed off,
    * "kill_switch_not_enforced" with the kill switch still in place and the
    * connection as it was, "host_not_restored" (its detail "left") with
    * the device disconnected.
@@ -6963,7 +7007,8 @@ export declare const LocalService: GenService<{
   /**
    * TailLogs sends the agent's in-memory log: the last lines, then, when
    * following, every new line until the client goes away or the service
-   * stops. Root only: debug lines may quote the map.
+   * stops. The group gets no debug lines, which may quote the map, no lines
+   * of a plugin's own, and no addresses in the others.
    *
    * @generated from rpc thinkpol.localapi.v1.LocalService.TailLogs
    */
@@ -7017,8 +7062,7 @@ export declare const LocalService: GenService<{
     output: typeof WatchServersResponseSchema;
   },
   /**
-   * Join asks to join a space by a link (docs/design/control-plane.md "A
-   * device joins by a link") and returns at once. The service goes on with
+   * Join asks to join a space by a link, the text that its admin sent, and returns at once. The service goes on with
    * it until it is over or StopJoin, whoever watches. The same link again
    * changes nothing, its name and switches included; another one replaces it.
    *
@@ -7028,7 +7072,8 @@ export declare const LocalService: GenService<{
    * changes nothing.
    *
    * INVALID_ARGUMENT "bad_link", "nothing_asked" (neither lan nor tunnel) or "bad_name";
-   * FAILED_PRECONDITION "already_in_space" for a link to a space of Status.spaces,
+   * FAILED_PRECONDITION "already_in_space" for a link to a space of Status.spaces (the
+   * refusal's details have its id as "space", and its "name"),
    * "closed_off", "config_differs" (the machine's config.json lacks the link's transport),
    * or "files_elsewhere" in a space, as ActivateSpace.
    *
@@ -7053,8 +7098,8 @@ export declare const LocalService: GenService<{
     output: typeof WatchJoinResponseSchema;
   },
   /**
-   * StopJoin gives the joining up and forgets the link. The join request stays
-   * on the server until the link ends. Without a Join it does nothing.
+   * StopJoin ends the joining, and withdraws the join request if the server is
+   * reached. The same link goes on later. Without a Join it does nothing.
    * The machine stays in no space. FAILED_PRECONDITION "already_in_space" once it is in one,
    * "closed_off".
    *
@@ -7066,8 +7111,8 @@ export declare const LocalService: GenService<{
     output: typeof StopJoinResponseSchema;
   },
   /**
-   * MakeKeys makes the keys of the computer that a space begins on
-   * (docs/design/control-plane.md "A new space") and returns the public ones; asked
+   * MakeKeys makes the keys of the computer that a new space begins on, the one with the admin
+   * app, and returns the public ones; asked
    * again, the same ones. The private ones stay with the service. In no space it ends a
    * joining by a link. It works in a space too, which goes on until HandInFirstMap.
    * FAILED_PRECONDITION "closed_off", and "files_elsewhere" in a space, as ActivateSpace.

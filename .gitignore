@@ -2,6 +2,7 @@
 /app/build/
 /app/.cxx/
 /app/libs/
+/dist/
 /.gradle/
 /local.properties
 .kotlin/

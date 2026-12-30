@@ -4,7 +4,7 @@ This is a personal project, kept up in spare time. Small fixes are welcome as th
 
 ## Build and test
 
-The [front page](README.md#try-it) says what the build needs, and has its commands.
+[Building](docs/building.md) says what the build needs, and has its commands.
 
 ```sh
 (cd window && npm ci && npm run check && npm test)   # the window
