@@ -1,42 +1,55 @@
 # thinkpol for Android
 
-The agent of [thinkpol-vpn](https://github.com/KucherenkoIvan/thinkpol-vpn) on a phone: join a space by a link, reach its machines by name, send the internet through its exit. Android 13 or later, arm64.
+The phone app of [thinkpol](https://github.com/KucherenkoIvan/thinkpol-vpn), a private network for your own people: your computers, phones and rented servers, wherever they are. Such a network is called a **space**. With this app a phone joins a space by a link, reaches its machines by name, and sends its internet traffic out through a server of the space, for all apps or for those you pick.
 
-## Three processes
+It is for the people who use a space. Without one the app does nothing. Whoever runs a space makes it with [thinkpol-admin](https://github.com/KucherenkoIvan/thinkpol-admin).
 
-| Process | What it is | What it has |
-|---|---|---|
-| the window | React Native, `window/` | is given no key; closed, its process is gone |
-| `:holder` | Kotlin, `Vpn.kt`, `Keep.kt` and `Tile.kt` | Android's VPN, the notification, the quick settings tile, the phone's networks |
-| `:core` | the agent, thinkpol-vpn's `mobile/` | the node: its keys, links and routing |
+## How far it is
 
-The window calls the agent's local API by method name, in protobuf's JSON (`window/src/NativeAgent.ts`), so what a call means is known only to the window, but for connecting, disconnecting and the status, which the notification and the tile have too (`Look.kt`). The core makes no VPN itself: it describes one and the holder has Android make it.
+Early and little used. Nobody from outside has reviewed its security. It has to match the thinkpol on the space's other machines, so build all of them from their newest commits. It is in no app store and there is no file to download yet, so you build it yourself.
 
-While the core is away the holder keeps the VPN open, so traffic waits and doesn't go around; the core keeps a copy for a holder that dies. If both die at once, the VPN is gone until Android starts one of them again, which takes 1 to 11 seconds. Traffic also goes around it between the phone's start and the app's, for a moment while the app is updated, and for a fraction of a second when a new VPN replaces the old, as in a switch to another space. "Block connections without VPN" in Android's settings covers all of that, but for some 15 ms.
+What it doesn't do:
 
-The processes are apart against crashes, not against each other: all three run as one Android user.
+- **Hide the VPN from other apps.** Android shows every app that one is on.
+- **Hold all traffic at all times.** Some goes around the VPN while the phone starts, for a moment while the app is updated or the space changes, and after a crash of the whole app. When a phone that is in a space accepts a new join link, everything does until the admin has let it in. "Block connections without VPN" in Android's settings closes nearly all of that. [How it works](docs/how-it-works.md) has the details.
+- **Disguise every connection.** What others can see of a space's traffic is on [thinkpol-vpn's page](https://github.com/KucherenkoIvan/thinkpol-vpn#what-it-hides-and-what-it-doesnt).
 
-With the screen off and nothing to send, the agent closes its links, and the next packet opens them again. When the phone changes networks they are dialed anew at once.
+## What it runs on
 
-When a site gets another rule, the holder has Chrome drop the site's name and its connections, or an open page would go on the old way. Android has no call for that, so it is told that the VPN has no network under it, and with a change on a later visit to the window that it has one again. In the first state the VPN counts as metered and not as Wi-Fi: what waits for Wi-Fi waits, and with Data Saver on, or background data off for an app, apps in the background have no network. It ends when the screen goes off, at the latest.
+Android 13 or later on a 64-bit ARM phone (arm64).
 
-After the phone has started, the agent connects if *Connect at start* is on.
+## Try it
 
-The notification and the quick settings tile connect and disconnect with the window closed: a tap starts the core and calls the agent as the window does. After a disconnect the notification stays until it is swiped away, and no process stays for it or for the tile.
-
-*Apps* are the only ones that use the tunnel, picked on the phone or by the space; without a list every app does. The others stay outside, and what they send by binding to the tunnel's interface is dropped. What Android downloads for an app goes that app's way. Dropped as well is what Android names no owner for: pings, and all lookups with a private DNS provider set by name in Android's settings ("Automatic" works). "Block connections without VPN" leaves the apps outside the list with no network.
-
-## Build
-
-Needs the Android SDK (platform 37, build tools 37.0.0, CMake 3.22.1, NDK 28.2.13676358), a JDK 17 or later, Go and Node.
+You need Git, `make`, [Go](https://go.dev/dl/) 1.21 or later, Node.js, a JDK 17 or later, and the Android SDK with platform 37, build tools 37.0.0, CMake 3.22.1 and NDK 28.2.13676358. `ANDROID_HOME` says where the SDK is.
 
 ```sh
-make agent THINKPOL_VPN=../thinkpol-vpn   # the core, as app/libs/agent.aar
+git clone https://github.com/KucherenkoIvan/thinkpol-vpn
+git clone https://github.com/KucherenkoIvan/thinkpol-android
+cd thinkpol-android
+make agent                  # the VPN itself, built from thinkpol-vpn beside this folder
 (cd window && npm ci)
-export THINKPOL_KEYSTORE=… THINKPOL_KEYSTORE_PASSWORD=… THINKPOL_KEY_ALIAS=…
-make apk install
 ```
 
-## Test
+Android installs only signed apps, so make a key once and keep it. An update has to be signed with the same one. `keytool` comes with the JDK and asks for a password:
 
-`make test-device THINKPOL_VPN=../thinkpol-vpn` counts what leaves around the VPN while a part of the app is killed or updated or the VPN changes, on an emulator that adb sees, with the app in a space and connected. With a list of apps, `com.android.shell` has to be on it. `CHECKS="core holder"` runs some of it. The window's own tests: `npm test` in `window/`. The Kotlin ones: `./gradlew testReleaseUnitTest`.
+```sh
+keytool -genkeypair -keystore ~/thinkpol.keystore -alias thinkpol -keyalg RSA -keysize 3072 -validity 10000
+export THINKPOL_KEYSTORE=~/thinkpol.keystore THINKPOL_KEY_ALIAS=thinkpol
+export THINKPOL_KEYSTORE_PASSWORD='the password'
+make apk
+make install                # onto the phone that adb sees
+```
+
+## How it is put together
+
+Three processes: the window in React Native, a small Kotlin one that holds Android's VPN, and the core, which is thinkpol-vpn's Go code. They are apart so that a crash of one doesn't open the VPN. More is in [How it works](docs/how-it-works.md).
+
+It is one of five repositories; [thinkpol-vpn](https://github.com/KucherenkoIvan/thinkpol-vpn#how-it-is-put-together) says how they belong together.
+
+## Problems
+
+Something doesn't work: [open an issue](https://github.com/KucherenkoIvan/thinkpol-android/issues). A security hole: [report it privately](SECURITY.md). To change something: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE)
