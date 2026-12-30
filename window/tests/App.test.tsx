@@ -451,13 +451,13 @@ test.each([
   const ask = jest.spyOn(Alert, 'alert').mockReturnValue();
   const answer = (text: string) => settle(() => ask.mock.lastCall![2]!.find(b => b.text === text)!.onPress?.());
   await settle(() => openLink({ url: 'thinkpol://join/again' }));
-  await type('Name', 'pixel-9');
+  await type('Name', 'phone-9');
   mockAgent.refusal = { code: 'already_in_space', userInfo: { name, space: id } };
   await press('Join');
   expect(ask.mock.lastCall![0]).toBe(`Leave ${name}?`);
   await answer('Cancel');
   expect(texts()).toContain('Join a space');
-  expect(field('Name').props.value).toBe('pixel-9');
+  expect(field('Name').props.value).toBe('phone-9');
   expect(mockAgent.calls).toHaveLength(1);
 
   await answer('Leave');
@@ -468,7 +468,7 @@ test.each([
     await settle(() => mockAgent.play('no space'));
   }
   await pass(AWAY);
-  const form = { link: 'thinkpol://join/again', name: 'pixel-9', lan: true, tunnel: true };
+  const form = { link: 'thinkpol://join/again', name: 'phone-9', lan: true, tunnel: true };
   expect(mockAgent.calls).toEqual([['Join', form], ['Leave', { spaceId: id }], ['Join', { ...form, connectOnBoot: true }]]);
   expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702']));
   expect(texts()).not.toContain(name);
@@ -496,7 +496,7 @@ test('without an exit there is only LAN to pick', async () => {
 test('a pasted link is joined, waited for and given up', async () => {
   await show('no space');
   await type('Join link', ' thinkpol://join/x ');
-  await type('Name', 'pixel-9');
+  await type('Name', 'phone-9');
   await press('Internet through the space');
   mockAgent.refusal = { code: 'bad_link' };
   await press('Join');
@@ -510,7 +510,7 @@ test('a pasted link is joined, waited for and given up', async () => {
   expect(mockAgent.calls).toHaveLength(2);
   expect(mockAgent.calls.at(-1)).toEqual([
     'Join',
-    { link: 'thinkpol://join/x', name: 'pixel-9', lan: true, tunnel: false },
+    { link: 'thinkpol://join/x', name: 'phone-9', lan: true, tunnel: false },
   ]);
   expect(texts()).toEqual(expect.arrayContaining(['Waiting for approval', '417 702']));
 

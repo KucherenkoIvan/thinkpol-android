@@ -382,8 +382,8 @@ test('strings lose what could disguise them', () => {
 });
 
 test('a machine’s name is one a space takes', () => {
-  expect(machineName('Olya’s Pixel 9 (2)')).toBe('olyas-pixel-9-2');
-  expect(machineName('  Оля  ')).toBe('');
+  expect(machineName('Ann’s Phone 9 (2)')).toBe('anns-phone-9-2');
+  expect(machineName('  Ελένη  ')).toBe('');
   expect(machineName(`${'a'.repeat(62)}-b`)).toBe('a'.repeat(62));
 });
 
