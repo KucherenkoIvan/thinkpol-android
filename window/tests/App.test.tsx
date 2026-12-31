@@ -1,4 +1,4 @@
-import { Alert, AppState, BackHandler, Image, Linking, PermissionsAndroid, Pressable, RefreshControl, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Linking, PermissionsAndroid, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput } from 'react-native';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 import { act, create } from 'react-test-renderer';
 import { App } from '../src/App';
@@ -7,6 +7,8 @@ import { SCENES, Standin } from './standin';
 let mockAgent: Standin;
 const mockPhone = {
   askForVpn: jest.fn(async () => true),
+  isFirstAskForLocalNetwork: jest.fn(),
+  wasLocalNetworkRefusedOnce: jest.fn(),
   installedApps: async () => [
     { app: 'org.example.mail', name: 'Mail' },
     { app: 'org.example.bank', name: 'Bank' },
@@ -27,6 +29,10 @@ jest.mock('../src/NativePhone', () => ({
   },
 }));
 
+const android = (version: number) => jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version + 20);
+const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS';
+const LOCAL_NETWORK = 'android.permission.ACCESS_LOCAL_NETWORK';
+
 let app: ReactTestRenderer;
 let openLink: (event: { url: string }) => void;
 let appState: (state: string) => void;
@@ -40,7 +46,14 @@ beforeEach(() => {
   goBack = [];
   jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
   jest.spyOn(Linking, 'sendIntent').mockResolvedValue();
+  android(16);
+  let asked = false;
+  mockPhone.isFirstAskForLocalNetwork.mockImplementation(async () => !asked && (asked = true));
+  mockPhone.wasLocalNetworkRefusedOnce.mockResolvedValue(false);
+  jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
   jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('denied');
+  jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({} as any);
+  jest.spyOn(Linking, 'openSettings').mockResolvedValue();
   jest.spyOn(Linking, 'addEventListener').mockImplementation(((_: string, listener: any) => {
     openLink = listener;
     return { remove: jest.fn() };
@@ -158,7 +171,7 @@ test('every choice of the main screen reaches the agent and is shown', async () 
   await press('Connect');
   expect(lastCall()).toEqual(['Connect', {}]);
   expect(mockPhone.askForVpn).toHaveBeenCalledTimes(1);
-  expect(PermissionsAndroid.request).toHaveBeenCalledWith('android.permission.POST_NOTIFICATIONS');
+  expect(PermissionsAndroid.requestMultiple).toHaveBeenCalledWith([NOTIFICATIONS]);
 
   await press('Exit');
   expect(isChecked('relay-home')).toBe(true);
@@ -535,10 +548,50 @@ test('the member who doesn’t allow the VPN is not connected', async () => {
   await show('disconnected');
   await press('Connect');
   expect(mockAgent.calls).toEqual([]);
-  expect(PermissionsAndroid.request).not.toHaveBeenCalled();
+  expect(PermissionsAndroid.requestMultiple).not.toHaveBeenCalled();
   expect(texts()).toContain('VPN not allowed');
   await settle(() => mockAgent.tell());
   expect(isChecked('Connect')).toBe(false);
+});
+
+test('joining asks for the local network with the notifications, and the space’s page not again', async () => {
+  android(17);
+  await show('no space');
+  await type('Join link', 'thinkpol://join/x');
+  await press('Join');
+  await settle(() => mockAgent.play('connected'));
+  await settle();
+  expect(jest.mocked(PermissionsAndroid.requestMultiple).mock.calls).toEqual([[[NOTIFICATIONS, LOCAL_NETWORK]]]);
+});
+
+test('a space’s page asks for the local network once, and then has a row until it is allowed', async () => {
+  android(17);
+  await show('connected');
+  expect(jest.mocked(PermissionsAndroid.requestMultiple).mock.calls).toEqual([[[LOCAL_NETWORK]]]);
+  await settle(() => app.unmount());
+  await show('connected');
+  expect(PermissionsAndroid.requestMultiple).toHaveBeenCalledTimes(1);
+
+  // Android asks once more, and after that no refusal opens its settings but the next tap.
+  mockPhone.wasLocalNetworkRefusedOnce.mockResolvedValueOnce(true);
+  jest.mocked(PermissionsAndroid.request).mockResolvedValue('never_ask_again');
+  await press('Local network');
+  expect(PermissionsAndroid.request).toHaveBeenCalledWith(LOCAL_NETWORK);
+  expect(Linking.openSettings).not.toHaveBeenCalled();
+  await press('Local network');
+  expect(Linking.openSettings).toHaveBeenCalledTimes(1);
+
+  await settle(() => appState('background'));
+  jest.mocked(PermissionsAndroid.check).mockResolvedValue(true);
+  await settle(() => appState('active'));
+  expect(texts()).not.toContain('Local network');
+  expect(mockAgent.calls).toEqual([['Refresh', {}]]);
+});
+
+test('before Android 17 nothing is asked for the local network, and no row shown', async () => {
+  await show('connected');
+  expect(PermissionsAndroid.requestMultiple).not.toHaveBeenCalled();
+  expect(texts()).not.toContain('Local network');
 });
 
 test('the agent is followed only while the app is in front, and again once it is back', async () => {

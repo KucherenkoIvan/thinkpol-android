@@ -34,12 +34,15 @@ type SpaceProps = {
   onRefresh: () => Promise<void>;
   onTurn: () => void;
   onLeave: (id: string) => void;
+  onAllowLocalNetwork: () => void;
+  onShown: () => void;
 };
 /** A page over the main one; an entry node's transports by its id. */
 type Open = 'spaces' | 'exit' | 'split tunnel' | 'addresses' | 'apps' | { nodeId: string };
 
-export function Space({ look, spaces, controls, act, onRefresh, onTurn, onLeave }: SpaceProps) {
+export function Space({ look, spaces, controls, act, onRefresh, onTurn, onLeave, onAllowLocalNetwork, onShown }: SpaceProps) {
   const [open, setOpen] = useState<Open>();
+  useEffect(onShown, []);
   const turn = (to?: Open) => {
     onTurn();
     setOpen(to);
@@ -123,6 +126,7 @@ export function Space({ look, spaces, controls, act, onRefresh, onTurn, onLeave 
           onChange={on => act({ method: 'SetConnectOnBoot', request: { on }, shows: c => (c.connectOnBoot = on) })}
         />
         <Row label="Always-on VPN" onPress={() => Linking.sendIntent('android.net.vpn.SETTINGS')} />
+        {!controls.isLocalNetworkAllowed && <Row label="Local network" value="Not allowed" onPress={onAllowLocalNetwork} />}
       </Card>
       <Card>
         <Row role="button" label={`Leave ${space.name}…`} onPress={() => askToLeave(space, onLeave)} />

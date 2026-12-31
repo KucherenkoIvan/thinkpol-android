@@ -61,6 +61,8 @@ export type Controls = {
   /** The space’s, until the member picks. */
   areAppsOfSpace: boolean;
   connectOnBoot: boolean;
+  /** Whether Android lets the app reach machines in the local network. */
+  isLocalNetworkAllowed: boolean;
   entryNodes: EntryNode[];
   /** Other devices with an open link to this one. */
   devices: { name: string; link: string }[];
@@ -108,6 +110,7 @@ export class Model {
   /** A link that was opened and waits for the form. */
   private link?: string;
   private join?: api.JoinProgressJson;
+  isLocalNetworkAllowed = true;
   /** Until the agent says it is there: it may still say the space it goes from. */
   private move?: Move;
 
@@ -346,6 +349,7 @@ export class Model {
       apps: status.apps ?? [],
       areAppsOfSpace: status.sources?.apps === 'space',
       connectOnBoot: status.connectOnBoot ?? false,
+      isLocalNetworkAllowed: this.isLocalNetworkAllowed,
       entryNodes: (status.entryNodes ?? []).map(node => this.entryNode(status, node, showsLinks)),
       devices: showsLinks ? devices(status) : [],
     };

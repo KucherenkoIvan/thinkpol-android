@@ -1,6 +1,8 @@
 package org.thinkpol.android
 
+import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import com.facebook.react.bridge.ActivityEventListener
@@ -14,6 +16,7 @@ import org.thinkpol.window.NativePhoneSpec
 class Phone(context: ReactApplicationContext) : NativePhoneSpec(context), ActivityEventListener {
     private companion object {
         const val VPN = 1
+        const val ASKED = "asked for the local network"
     }
 
     private var asked: Promise? = null
@@ -33,6 +36,15 @@ class Phone(context: ReactApplicationContext) : NativePhoneSpec(context), Activi
         asked = promise
         activity.startActivityForResult(question, VPN)
     }
+
+    override fun isFirstAskForLocalNetwork(promise: Promise) {
+        val kept = reactApplicationContext.getSharedPreferences("window", Context.MODE_PRIVATE)
+        promise.resolve(!kept.contains(ASKED))
+        kept.edit().putBoolean(ASKED, true).apply()
+    }
+
+    override fun wasLocalNetworkRefusedOnce(promise: Promise) =
+        promise.resolve(reactApplicationContext.currentActivity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == true)
 
     /** Those of the system that the member can't open are there without a name. */
     override fun installedApps(promise: Promise) {
