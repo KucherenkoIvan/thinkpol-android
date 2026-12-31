@@ -12,8 +12,8 @@ export type InstalledApp = {
 export interface Spec extends TurboModule {
   /** Asks the member whether the app may be the VPN, unless it may already. */
   askForVpn(): Promise<boolean>;
-  /** True once in the app's life. */
-  isFirstAskForLocalNetwork(): Promise<boolean>;
+  /** True the first time it is called in the app’s life. */
+  takeFirstAskForLocalNetwork(): Promise<boolean>;
   /** Then Android asks one more time. False before the first refusal, and after the second. */
   wasLocalNetworkRefusedOnce(): Promise<boolean>;
   /** All but this one. */

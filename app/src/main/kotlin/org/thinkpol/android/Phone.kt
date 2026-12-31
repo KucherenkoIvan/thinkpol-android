@@ -37,7 +37,7 @@ class Phone(context: ReactApplicationContext) : NativePhoneSpec(context), Activi
         activity.startActivityForResult(question, VPN)
     }
 
-    override fun isFirstAskForLocalNetwork(promise: Promise) {
+    override fun takeFirstAskForLocalNetwork(promise: Promise) {
         val kept = reactApplicationContext.getSharedPreferences("window", Context.MODE_PRIVATE)
         promise.resolve(!kept.contains(ASKED))
         kept.edit().putBoolean(ASKED, true).apply()

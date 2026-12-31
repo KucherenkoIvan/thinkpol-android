@@ -72,7 +72,7 @@ function Shown({ store, look }: { store: Store; look: Store['look'] }) {
           onRefresh={() => store.refresh()}
           onTurn={() => store.turned()}
           onLeave={id => store.leave(id)}
-          onAllowLocalNetwork={() => store.allowLocalNetwork()}
+          onAskForLocalNetwork={() => store.askForLocalNetwork()}
           onShown={() => store.spaceShown()}
         />
       );

@@ -7,7 +7,7 @@ import { SCENES, Standin } from './standin';
 let mockAgent: Standin;
 const mockPhone = {
   askForVpn: jest.fn(async () => true),
-  isFirstAskForLocalNetwork: jest.fn(),
+  takeFirstAskForLocalNetwork: jest.fn(),
   wasLocalNetworkRefusedOnce: jest.fn(),
   installedApps: async () => [
     { app: 'org.example.mail', name: 'Mail' },
@@ -29,7 +29,7 @@ jest.mock('../src/NativePhone', () => ({
   },
 }));
 
-const android = (version: number) => jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version + 20);
+const android = (sdk: 36 | 37) => jest.spyOn(Platform, 'Version', 'get').mockReturnValue(sdk);
 const NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS';
 const LOCAL_NETWORK = 'android.permission.ACCESS_LOCAL_NETWORK';
 
@@ -46,9 +46,9 @@ beforeEach(() => {
   goBack = [];
   jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
   jest.spyOn(Linking, 'sendIntent').mockResolvedValue();
-  android(16);
+  android(36);
   let asked = false;
-  mockPhone.isFirstAskForLocalNetwork.mockImplementation(async () => !asked && (asked = true));
+  mockPhone.takeFirstAskForLocalNetwork.mockImplementation(async () => !asked && (asked = true));
   mockPhone.wasLocalNetworkRefusedOnce.mockResolvedValue(false);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
   jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('denied');
@@ -555,7 +555,7 @@ test('the member who doesn’t allow the VPN is not connected', async () => {
 });
 
 test('joining asks for the local network with the notifications, and the space’s page not again', async () => {
-  android(17);
+  android(37);
   await show('no space');
   await type('Join link', 'thinkpol://join/x');
   await press('Join');
@@ -565,7 +565,7 @@ test('joining asks for the local network with the notifications, and the space�
 });
 
 test('a space’s page asks for the local network once, and then has a row until it is allowed', async () => {
-  android(17);
+  android(37);
   await show('connected');
   expect(jest.mocked(PermissionsAndroid.requestMultiple).mock.calls).toEqual([[[LOCAL_NETWORK]]]);
   await settle(() => app.unmount());
@@ -584,6 +584,14 @@ test('a space’s page asks for the local network once, and then has a row until
   await settle(() => appState('background'));
   jest.mocked(PermissionsAndroid.check).mockResolvedValue(true);
   await settle(() => appState('active'));
+  expect(texts()).not.toContain('Local network');
+  expect(mockAgent.calls).toEqual([['Refresh', {}]]);
+});
+
+test('links that failed are dialed when the window opens and the local network was allowed meanwhile', async () => {
+  android(37);
+  jest.mocked(PermissionsAndroid.check).mockResolvedValue(true);
+  await show('no answer');
   expect(texts()).not.toContain('Local network');
   expect(mockAgent.calls).toEqual([['Refresh', {}]]);
 });

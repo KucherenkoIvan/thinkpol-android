@@ -77,13 +77,12 @@ export class Store {
     );
   }
 
-  /** Just allowed, the links that failed are dialed at once: the agent alone may wait minutes. */
+  /** It may have been allowed since the last time, with the window closed too: the links that failed would wait for minutes. */
   private async checkLocalNetwork() {
     if (!needsLocalNetwork()) return;
     const isAllowed = await PermissionsAndroid.check(ACCESS_LOCAL_NETWORK);
-    const isNew = isAllowed && !this.model.isLocalNetworkAllowed;
-    this.change(() => (this.model.isLocalNetworkAllowed = isAllowed));
-    if (isNew) this.refresh();
+    this.change(() => (this.model.hasLocalNetworkPermission = isAllowed));
+    if (isAllowed) this.refresh();
   }
 
   /** The window shows a space, maybe for the first time since an update: a refusal leaves only the row. */
@@ -92,10 +91,11 @@ export class Store {
   }
 
   /** Android asks, or if it doesn't any more its settings open. */
-  async allowLocalNetwork() {
+  async askForLocalNetwork() {
     const wasRefusedOnce = await Phone.wasLocalNetworkRefusedOnce();
     const answer = await PermissionsAndroid.request(ACCESS_LOCAL_NETWORK);
     if (answer === 'never_ask_again' && !wasRefusedOnce) Linking.openSettings();
+    this.checkLocalNetwork();
   }
 
   private rest() {
@@ -242,6 +242,6 @@ async function allowVpn() {
 
 /** For these and, the first time, for the local network: all at once, or Android drops the second question. */
 async function ask(...permissions: Permission[]) {
-  if (needsLocalNetwork() && (await Phone.isFirstAskForLocalNetwork())) permissions.push(ACCESS_LOCAL_NETWORK);
+  if (needsLocalNetwork() && (await Phone.takeFirstAskForLocalNetwork())) permissions.push(ACCESS_LOCAL_NETWORK);
   if (permissions.length > 0) await PermissionsAndroid.requestMultiple(permissions);
 }

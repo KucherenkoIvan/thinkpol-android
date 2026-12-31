@@ -20,7 +20,7 @@ With the screen off and nothing to send, the agent closes its links, and the nex
 
 When a site gets another rule, the holder has Chrome drop the site's name and its connections, or an open page would go on the old way. Android has no call for that, so it is told that the VPN has no network under it, and with a change on a later visit to the window that it has one again. In the first state the VPN counts as metered and not as Wi-Fi: what waits for Wi-Fi waits, and with Data Saver on, or background data off for an app, apps in the background have no network. It ends when the screen goes off, at the latest.
 
-From Android 17 on an app reaches the local network only if the member allows it, and without that no link to a machine there opens. The window asks once, on joining or when it shows a space; after a refusal the space's page has a row for it. Once allowed, the links open by themselves: at once with the window open, otherwise within minutes. The space's own addresses need no permission, in no app.
+From Android 17 on an app reaches the local network only if the member allows it, and without that no link to a machine there opens, nor what a rule for a site sends straight there. The window asks once, on joining or when it shows a space; after a refusal the space's page has a row for it. Once allowed, the links open by themselves: with the window open at once, otherwise within 5 minutes. A `p2p` link that failed for hours may take half an hour, or until the phone changes networks. The space's own addresses need no permission, in no app.
 
 After the phone has started, the agent connects if *Connect at start* is on.
 
